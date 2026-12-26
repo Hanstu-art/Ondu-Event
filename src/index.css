@@ -1,0 +1,134 @@
+@import "tailwindcss";
+
+body {
+  margin: 0;
+  font-family: Arial, sans-serif;
+}
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, sans-serif;
+  background: #f8fafc;
+  color: #1e293b;
+}
+
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px 8%;
+  background: white;
+}
+
+.navbar h2 {
+  color: #2563eb;
+}
+
+.nav-links {
+  display: flex;
+  gap: 30px;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: #334155;
+}
+
+/* Buttons */
+
+button {
+  padding: 12px 22px;
+  border: none;
+  border-radius: 7px;
+  cursor: pointer;
+}
+
+.login {
+  background: #e2e8f0;
+  margin-right: 10px;
+}
+
+.signup,
+.explore {
+  background: #2563eb;
+  color: white;
+}
+
+.hero {
+  text-align: center;
+  padding: 120px 20px;
+  background: #eff6ff;
+}
+
+.hero h1 {
+  font-size: 45px;
+  color: #1e3a8a;
+  max-width: 750px;
+  margin: auto;
+}
+
+.hero p {
+  margin: 25px auto;
+  max-width: 600px;
+  line-height: 1.7;
+  color: #64748b;
+}
+
+.explore {
+  font-size: 16px;
+}
+
+.categories {
+  padding: 70px 8%;
+  text-align: center;
+}
+
+.categories h2 {
+  margin-bottom: 35px;
+}
+
+.category-container {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 20px;
+}
+
+.category {
+  padding: 25px 40px;
+  background: white;
+  border-radius: 10px;
+  border: 1px solid #e2e8f0;
+}
+
+footer {
+  text-align: center;
+  padding: 40px;
+  background: #1e293b;
+  color: white;
+  line-height: 2;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+
+  .navbar {
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .nav-links {
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+
+}
