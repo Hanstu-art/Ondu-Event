@@ -1,33 +1,49 @@
+
 import { Link } from "react-router-dom";
+import "./Home.css";
 
-function Home() 
-{
+function Home() {
   return (
-    <div className="min-h-screen bg-gray-100 flex flex-col items-center justify-center">
-      
-      <h1 className="text-4xl font-bold text-blue-600 mb-4">
-        College Event Platform
-      </h1>
+    <div className="home-page">
 
-      <p className="text-gray-600 mb-6">
-        Discover events happening across colleges.
-      </p>
+      <div className="welcome-card">
 
-      <div className="flex gap-4">
+        <div className="brand-icon">
+          <img src="C:\Users\hanst\Documents\event-platform\src\assets\N E LOGO.png" alt="NammaEvents Logo" />
+        </div>
 
-        <Link
-          to="/login"
-          className="bg-blue-600 text-white px-6 py-3 rounded-lg"
-        >
-          Login
-        </Link>
+        <h1>
+          Namma<span>Events</span>
+        </h1>
 
-        <Link
-          to="/register"
-          className="bg-green-600 text-white px-6 py-3 rounded-lg"
-        >
-          Register
-        </Link>
+        <p className="welcome-tagline">
+          Your Campus. Your Community. Your Events.
+        </p>
+
+        <div className="welcome-divider"></div>
+
+        <h2>Welcome!</h2>
+
+        <p className="welcome-description">
+          Discover events, connect with colleges and
+          explore opportunities across campuses.
+        </p>
+
+        <div className="auth-buttons">
+
+          <Link to="/login" className="welcome-login">
+            Login
+          </Link>
+
+          <Link to="/register" className="welcome-register">
+            Create an Account
+          </Link>
+
+        </div>
+
+        <p className="welcome-footer">
+          Connecting Campus Communities
+        </p>
 
       </div>
 
