@@ -1,40 +1,101 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import {
+  RecaptchaVerifier,
+  signInWithPhoneNumber
+} from "firebase/auth";
+
+import { auth } from "../services/firebase";
 import { useAuth } from "../context/AuthContext";
 import "./Login.css";
 
 function Login() {
   const { login, resetPassword } = useAuth();
   const navigate = useNavigate();
-  const emailInput = useRef(null);
+
+  const recaptchaRef = useRef(null);
+  const confirmationRef = useRef(null);
+
+  const [method, setMethod] = useState("email");
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [phone, setPhone] = useState("");
+  const [otp, setOtp] = useState("");
+
+  const [otpSent, setOtpSent] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [loading, setLoading] = useState(false);
-  const [resettingPassword, setResettingPassword] = useState(false);
 
-  const handleLogin = async (event) => {
-    event.preventDefault();
+  const handleEmailLogin = async (e) => {
+    e.preventDefault();
+
     setError("");
-    setNotice("");
     setLoading(true);
 
     try {
       await login(email.trim(), password);
       navigate("/");
     } catch (err) {
-      if (err.code === "auth/invalid-credential") {
-        setError("That email and password combination doesn't look right.");
-      } else if (err.code === "auth/invalid-email") {
-        setError("Enter a valid email address and try again.");
-      } else if (err.code === "auth/too-many-requests") {
-        setError("Too many attempts. Please wait a moment before trying again.");
-      } else {
-        setError("We couldn't sign you in. Please try again.");
+      setError("Invalid email or password.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const sendOTP = async () => {
+    setError("");
+    setNotice("");
+
+    const formattedPhone = `+91${phone.replace(/\D/g, "")}`;
+
+    if (!/^\+91[6-9]\d{9}$/.test(formattedPhone)) {
+      setError("Enter a valid Indian mobile number.");
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      if (!recaptchaRef.current) {
+        recaptchaRef.current = new RecaptchaVerifier(
+          auth,
+          "login-recaptcha",
+          { size: "invisible" }
+        );
       }
+
+      await recaptchaRef.current.render();
+
+      confirmationRef.current = await signInWithPhoneNumber(
+        auth,
+        formattedPhone,
+        recaptchaRef.current
+      );
+
+      setOtpSent(true);
+      setNotice("OTP sent successfully.");
+
+    } catch (err) {
+      console.error(err);
+      setError(err.message || "Unable to send OTP.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const verifyOTP = async (e) => {
+    e.preventDefault();
+
+    setError("");
+    setLoading(true);
+
+    try {
+      await confirmationRef.current.confirm(otp);
+      navigate("/");
+    } catch (err) {
+      setError("Invalid or expired OTP. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -44,100 +105,187 @@ function Login() {
     setError("");
     setNotice("");
 
-    if (!emailInput.current?.reportValidity()) {
+    if (!email) {
+      setError("Enter your email address first.");
       return;
     }
 
-    setResettingPassword(true);
     try {
       await resetPassword(email.trim());
-      setNotice("If an account exists for that email, a reset link is on its way.");
+      setNotice("Password reset email sent.");
     } catch (err) {
-      if (err.code === "auth/user-not-found") {
-        setNotice("If an account exists for that email, a reset link is on its way.");
-      } else if (err.code === "auth/invalid-email") {
-        setError("Enter a valid email address to reset your password.");
-      } else if (err.code === "auth/too-many-requests") {
-        setError("Too many attempts. Please wait a moment before trying again.");
-      } else {
-        setError("We couldn't send a reset link. Please try again.");
-      }
-    } finally {
-      setResettingPassword(false);
+      setError("Unable to send password reset email.");
     }
   };
 
   return (
     <main className="login-page">
-      <section className="login-card" aria-labelledby="login-title">
-        <Link className="login-brand" to="/">Campus Gather</Link>
-        <h1 id="login-title">Sign in</h1>
-        <p className="login-subtitle">Welcome back. Enter your details below.</p>
+      <section className="login-card">
 
-        <form className="login-form" onSubmit={handleLogin}>
-          <div className="login-field">
-            <label htmlFor="login-email">Email address</label>
-            <input
-              ref={emailInput}
-              className="login-input"
-              id="login-email"
-              name="email"
-              type="email"
-              autoComplete="email"
-              placeholder="you@example.com"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              required
-            />
-          </div>
+        <Link className="login-brand" to="/">
+          NammaEvents
+        </Link>
 
-          <div className="login-field">
-            <div className="login-field-heading">
-              <label htmlFor="login-password">Password</label>
-              <button
-                className="login-text-button"
-                type="button"
-                onClick={handlePasswordReset}
-                disabled={resettingPassword}
-              >
-                {resettingPassword ? "Sending..." : "Forgot password?"}
-              </button>
-            </div>
-            <div className="login-password">
+        <h1>Sign in</h1>
+
+        <p className="login-subtitle">
+          Welcome back to NammaEvents.
+        </p>
+
+        <div className="login-methods">
+          <button
+            type="button"
+            onClick={() => {
+              setMethod("email");
+              setError("");
+            }}
+          >
+            Email Login
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMethod("phone");
+              setError("");
+            }}
+          >
+            Phone OTP
+          </button>
+        </div>
+
+        {method === "email" ? (
+
+          <form className="login-form" onSubmit={handleEmailLogin}>
+
+            <div className="login-field">
+              <label>Email Address</label>
               <input
-                className="login-input"
-                id="login-password"
-                name="password"
-                type={showPassword ? "text" : "password"}
-                autoComplete="current-password"
-                placeholder="Enter your password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@example.com"
                 required
               />
-              <button
-                className="login-text-button"
-                type="button"
-                onClick={() => setShowPassword((visible) => !visible)}
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? "Hide" : "Show"}
-              </button>
             </div>
-          </div>
 
-          {error && <p className="login-message login-message--error" role="alert">{error}</p>}
-          {notice && <p className="login-message login-message--success" role="status">{notice}</p>}
+            <div className="login-field">
+              <label>Password</label>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Enter password"
+                required
+              />
+            </div>
 
-          <button className="login-submit" type="submit" disabled={loading}>
-            {loading ? "Signing in..." : "Sign in"}
-          </button>
-        </form>
+            <button
+              type="button"
+              onClick={handlePasswordReset}
+              className="login-text-button"
+            >
+              Forgot password?
+            </button>
+
+            <button
+              type="submit"
+              className="login-submit"
+              disabled={loading}
+            >
+              {loading ? "Signing in..." : "Sign in"}
+            </button>
+
+          </form>
+
+        ) : (
+
+          <form
+            className="login-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+
+              if (otpSent) {
+                verifyOTP(e);
+              } else {
+                sendOTP();
+              }
+            }}
+          >
+
+            {!otpSent ? (
+
+              <div className="login-field">
+                <label>Phone Number</label>
+                <input
+                  type="tel"
+                  placeholder="10-digit mobile number"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  maxLength={10}
+                  required
+                />
+                <small>Country code: +91</small>
+              </div>
+
+            ) : (
+
+              <div className="login-field">
+                <label>Enter OTP</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="6-digit OTP"
+                  value={otp}
+                  onChange={(e) =>
+                    setOtp(e.target.value.replace(/\D/g, ""))
+                  }
+                  required
+                />
+              </div>
+
+            )}
+
+            <button
+              type="submit"
+              className="login-submit"
+              disabled={loading}
+            >
+              {loading
+                ? "Please wait..."
+                : otpSent
+                  ? "Verify & Login"
+                  : "Send OTP"}
+            </button>
+
+          </form>
+
+        )}
+
+        {error && (
+          <p className="login-message login-message--error">
+            {error}
+          </p>
+        )}
+
+        {notice && (
+          <p className="login-message login-message--success">
+            {notice}
+          </p>
+        )}
+
+        <div id="login-recaptcha"></div>
 
         <p className="login-signup">
-          Don&apos;t have an account? <Link to="/register">Create one</Link>
+          Don't have an account?
+          <Link to="/register"> Create one</Link>
         </p>
-        <Link className="login-back-link" to="/">Back to home</Link>
+
+        <Link className="login-back-link" to="/">
+          Back to home
+        </Link>
+
       </section>
     </main>
   );
