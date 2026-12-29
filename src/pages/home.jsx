@@ -1,7 +1,7 @@
 
 import { Link } from "react-router-dom";
 import "./home.css";
-
+import logo from "/workspaces/Ondu-Event/src/assets/N E LOGO.png";
 function Home() {
   return (
     <div className="home-page">
@@ -9,7 +9,7 @@ function Home() {
       <div className="welcome-card">
 
         <div className="brand-icon">
-          <img src="C:\Users\hanst\Documents\event-platform\src\assets\N E LOGO.png" alt="NammaEvents Logo" />
+          <img src={logo} alt="NammaEvents Logo" />
         </div>
 
         <h1>
