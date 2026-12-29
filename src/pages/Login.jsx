@@ -1,125 +1,122 @@
 import { useRef, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import {
-  RecaptchaVerifier,
-  signInWithPhoneNumber
-} from "firebase/auth";
 
-import { auth } from "../services/firebase";
+import { Link, useNavigate } from "react-router-dom";
+
 import { useAuth } from "../context/AuthContext";
+
 import "./Login.css";
 
 function Login() {
-  const { login, resetPassword } = useAuth();
+  const { login, googleLogin, resetPassword } = useAuth();
+
   const navigate = useNavigate();
 
-  const recaptchaRef = useRef(null);
-  const confirmationRef = useRef(null);
-
-  const [method, setMethod] = useState("email");
+  const emailInput = useRef(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [phone, setPhone] = useState("");
-  const [otp, setOtp] = useState("");
 
-  const [otpSent, setOtpSent] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
+
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const [loading, setLoading] = useState(false);
 
-  const handleEmailLogin = async (e) => {
-    e.preventDefault();
+  const [loading, setLoading] = useState(false);
+  const [resettingPassword, setResettingPassword] = useState(false);
+
+  // Email login
+  const handleLogin = async (event) => {
+    event.preventDefault();
 
     setError("");
+    setNotice("");
     setLoading(true);
 
     try {
       await login(email.trim(), password);
-      navigate("/");
-    } catch (err) {
-      setError("Invalid email or password.");
-    } finally {
-      setLoading(false);
-    }
-  };
 
-  const sendOTP = async () => {
-    setError("");
-    setNotice("");
-
-    const formattedPhone = `+91${phone.replace(/\D/g, "")}`;
-
-    if (!/^\+91[6-9]\d{9}$/.test(formattedPhone)) {
-      setError("Enter a valid Indian mobile number.");
-      return;
-    }
-
-    setLoading(true);
-
-    try {
-      if (!recaptchaRef.current) {
-        recaptchaRef.current = new RecaptchaVerifier(
-          auth,
-          "login-recaptcha",
-          { size: "invisible" }
-        );
-      }
-
-      await recaptchaRef.current.render();
-
-      confirmationRef.current = await signInWithPhoneNumber(
-        auth,
-        formattedPhone,
-        recaptchaRef.current
-      );
-
-      setOtpSent(true);
-      setNotice("OTP sent successfully.");
+      navigate("/", { replace: true });
 
     } catch (err) {
       console.error(err);
-      setError(err.message || "Unable to send OTP.");
+
+      if (err.code === "auth/invalid-credential") {
+        setError("Incorrect email or password.");
+      } else if (err.code === "auth/invalid-email") {
+        setError("Enter a valid email address.");
+      } else if (err.code === "auth/too-many-requests") {
+        setError("Too many attempts. Please try again later.");
+      } else {
+        setError("Unable to sign in. Please try again.");
+      }
+
     } finally {
       setLoading(false);
     }
   };
 
-  const verifyOTP = async (e) => {
-    e.preventDefault();
-
+  // Google login
+  const handleGoogleLogin = async () => {
     setError("");
+    setNotice("");
     setLoading(true);
 
     try {
-      await confirmationRef.current.confirm(otp);
-      navigate("/");
+      await googleLogin();
+
+      navigate("/", { replace: true });
+
     } catch (err) {
-      setError("Invalid or expired OTP. Please try again.");
+      console.error("Google login error:", err);
+
+      if (err.code === "auth/popup-closed-by-user") {
+        setError("Google sign-in was cancelled.");
+      } else if (err.code === "auth/popup-blocked") {
+        setError("Please allow popups for this website.");
+      } else {
+        setError(err.message || "Google login failed.");
+      }
+
     } finally {
       setLoading(false);
     }
   };
 
+  // Forgot password
   const handlePasswordReset = async () => {
     setError("");
     setNotice("");
 
-    if (!email) {
-      setError("Enter your email address first.");
+    if (!emailInput.current?.reportValidity()) {
       return;
     }
 
+    setResettingPassword(true);
+
     try {
       await resetPassword(email.trim());
-      setNotice("Password reset email sent.");
+
+      setNotice(
+        "Password reset link sent. Please check your email."
+      );
+
     } catch (err) {
-      setError("Unable to send password reset email.");
+      console.error(err);
+
+      if (err.code === "auth/invalid-email") {
+        setError("Enter a valid email address.");
+      } else {
+        setError("Unable to send reset link. Please try again.");
+      }
+
+    } finally {
+      setResettingPassword(false);
     }
   };
 
   return (
     <main className="login-page">
+
       <section className="login-card">
 
         <Link className="login-brand" to="/">
@@ -129,153 +126,135 @@ function Login() {
         <h1>Sign in</h1>
 
         <p className="login-subtitle">
-          Welcome back to NammaEvents.
+          Welcome back. Enter your details below.
         </p>
 
-        <div className="login-methods">
-          <button
-            type="button"
-            onClick={() => {
-              setMethod("email");
-              setError("");
-            }}
-          >
-            Email Login
-          </button>
+        {/* Google Login */}
 
-          <button
-            type="button"
-            onClick={() => {
-              setMethod("phone");
-              setError("");
-            }}
-          >
-            Phone OTP
-          </button>
+        <button
+          type="button"
+          className="google-login-button"
+          onClick={handleGoogleLogin}
+          disabled={loading}
+        >
+
+          <img
+            src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+            alt=""
+          />
+
+          {loading ? "Connecting..." : "Continue with Google"}
+
+        </button>
+
+        <div className="login-divider">
+          <span>OR</span>
         </div>
 
-        {method === "email" ? (
+        {/* Email Login */}
 
-          <form className="login-form" onSubmit={handleEmailLogin}>
+        <form
+          className="login-form"
+          onSubmit={handleLogin}
+        >
 
-            <div className="login-field">
-              <label>Email Address</label>
-              <input
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="you@example.com"
-                required
-              />
+          <div className="login-field">
+
+            <label htmlFor="login-email">
+              Email Address
+            </label>
+
+            <input
+              ref={emailInput}
+              className="login-input"
+              id="login-email"
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+
+          </div>
+
+          <div className="login-field">
+
+            <div className="login-field-heading">
+
+              <label htmlFor="login-password">
+                Password
+              </label>
+
+              <button
+                className="login-text-button"
+                type="button"
+                onClick={handlePasswordReset}
+                disabled={resettingPassword}
+              >
+                {resettingPassword
+                  ? "Sending..."
+                  : "Forgot password?"}
+              </button>
+
             </div>
 
-            <div className="login-field">
-              <label>Password</label>
+            <div className="login-password">
+
               <input
-                type="password"
+                className="login-input"
+                id="login-password"
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                placeholder="Enter your password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter password"
                 required
               />
+
+              <button
+                className="login-text-button"
+                type="button"
+                onClick={() =>
+                  setShowPassword(!showPassword)
+                }
+              >
+                {showPassword ? "Hide" : "Show"}
+              </button>
+
             </div>
 
-            <button
-              type="button"
-              onClick={handlePasswordReset}
-              className="login-text-button"
+          </div>
+
+          {error && (
+            <p
+              className="login-message login-message--error"
+              role="alert"
             >
-              Forgot password?
-            </button>
+              {error}
+            </p>
+          )}
 
-            <button
-              type="submit"
-              className="login-submit"
-              disabled={loading}
+          {notice && (
+            <p
+              className="login-message login-message--success"
+              role="status"
             >
-              {loading ? "Signing in..." : "Sign in"}
-            </button>
+              {notice}
+            </p>
+          )}
 
-          </form>
-
-        ) : (
-
-          <form
-            className="login-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-
-              if (otpSent) {
-                verifyOTP(e);
-              } else {
-                sendOTP();
-              }
-            }}
+          <button
+            className="login-submit"
+            type="submit"
+            disabled={loading}
           >
+            {loading ? "Signing in..." : "Sign in"}
+          </button>
 
-            {!otpSent ? (
-
-              <div className="login-field">
-                <label>Phone Number</label>
-                <input
-                  type="tel"
-                  placeholder="10-digit mobile number"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  maxLength={10}
-                  required
-                />
-                <small>Country code: +91</small>
-              </div>
-
-            ) : (
-
-              <div className="login-field">
-                <label>Enter OTP</label>
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={6}
-                  placeholder="6-digit OTP"
-                  value={otp}
-                  onChange={(e) =>
-                    setOtp(e.target.value.replace(/\D/g, ""))
-                  }
-                  required
-                />
-              </div>
-
-            )}
-
-            <button
-              type="submit"
-              className="login-submit"
-              disabled={loading}
-            >
-              {loading
-                ? "Please wait..."
-                : otpSent
-                  ? "Verify & Login"
-                  : "Send OTP"}
-            </button>
-
-          </form>
-
-        )}
-
-        {error && (
-          <p className="login-message login-message--error">
-            {error}
-          </p>
-        )}
-
-        {notice && (
-          <p className="login-message login-message--success">
-            {notice}
-          </p>
-        )}
-
-        <div id="login-recaptcha"></div>
+        </form>
 
         <p className="login-signup">
           Don't have an account?
@@ -283,10 +262,11 @@ function Login() {
         </p>
 
         <Link className="login-back-link" to="/">
-          Back to home
+          Back to Home
         </Link>
 
       </section>
+
     </main>
   );
 }

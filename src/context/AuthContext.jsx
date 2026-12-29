@@ -10,7 +10,9 @@ import {
   signInWithEmailAndPassword,
   sendPasswordResetEmail,
   createUserWithEmailAndPassword,
-  signOut
+  signOut,
+  GoogleAuthProvider,
+  signInWithPopup
 } from "firebase/auth";
 
 import {
@@ -22,38 +24,44 @@ import {
 
 import { auth, db } from "../services/firebase";
 
-// This file intentionally exports both the provider and its hook.
-const AuthContext = createContext();
+const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
 
+  // Monitor authentication state
   useEffect(() => {
-  const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
-    setUser(currentUser);
+    const unsubscribe = onAuthStateChanged(
+      auth,
+      async (currentUser) => {
+        setUser(currentUser);
 
-    try {
-      if (currentUser) {
-        const userRef = doc(db, "users", currentUser.uid);
-        const userSnap = await getDoc(userRef);
+        try {
+          if (currentUser) {
+            const userRef = doc(db, "users", currentUser.uid);
+            const userSnap = await getDoc(userRef);
 
-        setProfile(userSnap.exists() ? userSnap.data() : null);
-      } else {
-        setProfile(null);
+            setProfile(
+              userSnap.exists() ? userSnap.data() : null
+            );
+          } else {
+            setProfile(null);
+          }
+        } catch (error) {
+          console.error("Profile loading error:", error);
+          setProfile(null);
+        } finally {
+          setLoading(false);
+        }
       }
-    } catch (error) {
-      console.error("Error fetching user profile:", error);
-      setProfile(null);
-    } finally {
-      setLoading(false);
-    }
-  });
+    );
 
-  return () => unsubscribe();
-}, []);
+    return () => unsubscribe();
+  }, []);
 
+  // Email registration
   const register = async (name, email, password) => {
     const result = await createUserWithEmailAndPassword(
       auth,
@@ -61,38 +69,98 @@ export function AuthProvider({ children }) {
       password
     );
 
-    await setDoc(doc(db, "users", result.user.uid), {
+    const userRef = doc(db, "users", result.user.uid);
+
+    const userData = {
       name,
       email,
+      photoURL: "",
+      phoneNumber: "",
+      phoneVerified: false,
       role: "student",
       interests: [],
       createdAt: serverTimestamp()
-    });
+    };
+
+    await setDoc(userRef, userData);
+
+    setProfile(userData);
 
     return result;
   };
 
-  const login = (email, password) => {
-    return signInWithEmailAndPassword(auth, email, password);
+  // Email login
+  const login = async (email, password) => {
+    return signInWithEmailAndPassword(
+      auth,
+      email,
+      password
+    );
   };
 
-  const resetPassword = (email) => {
+  // Google login and registration
+  const googleLogin = async () => {
+    const provider = new GoogleAuthProvider();
+
+    provider.setCustomParameters({
+      prompt: "select_account"
+    });
+
+    const result = await signInWithPopup(auth, provider);
+
+    const userRef = doc(db, "users", result.user.uid);
+    const userSnap = await getDoc(userRef);
+
+    if (!userSnap.exists()) {
+      const userData = {
+        name: result.user.displayName || "",
+        email: result.user.email || "",
+        photoURL: result.user.photoURL || "",
+        phoneNumber: result.user.phoneNumber || "",
+        phoneVerified: false,
+        role: "student",
+        interests: [],
+        createdAt: serverTimestamp()
+      };
+
+      await setDoc(userRef, userData);
+      setProfile(userData);
+    } else {
+      setProfile(userSnap.data());
+    }
+
+    return result;
+  };
+
+  // Forgot password
+  const resetPassword = async (email) => {
     return sendPasswordResetEmail(auth, email);
   };
 
-  const logout = () => signOut(auth);
+  // Logout
+  const logout = async () => {
+    return signOut(auth);
+  };
 
   return (
     <AuthContext.Provider
-      value={{ user, profile, loading, register, login, resetPassword, logout }}
+      value={{
+        user,
+        profile,
+        loading,
+        register,
+        login,
+        googleLogin,
+        resetPassword,
+        logout
+      }}
     >
       {children}
     </AuthContext.Provider>
   );
 }
 
-// This hook shares the context exported by this module.
-// eslint-disable-next-line react-refresh/only-export-components
+// Authentication hook
 export function useAuth() {
   return useContext(AuthContext);
 }
