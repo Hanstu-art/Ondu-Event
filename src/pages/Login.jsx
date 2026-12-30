@@ -15,6 +15,7 @@ function Login() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [accountType, setAccountType] = useState("user");
 
   const [showPassword, setShowPassword] = useState(false);
 
@@ -126,8 +127,39 @@ function Login() {
         <h1>Sign in</h1>
 
         <p className="login-subtitle">
-          Welcome back. Enter your details below.
+          {accountType === "college"
+            ? "Sign in to manage your college events."
+            : "Welcome back. Enter your details below."}
         </p>
+
+        <fieldset className="login-account-type">
+          <legend>Continue as</legend>
+          <div className="login-account-options">
+            <button
+              aria-pressed={accountType === "college"}
+              className={`login-account-option${accountType === "college" ? " is-selected" : ""}`}
+              onClick={() => setAccountType("college")}
+              type="button"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-5 8v-4h4v4" />
+              </svg>
+              <span>College</span>
+            </button>
+            <button
+              aria-pressed={accountType === "user"}
+              className={`login-account-option${accountType === "user" ? " is-selected" : ""}`}
+              onClick={() => setAccountType("user")}
+              type="button"
+            >
+              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <circle cx="12" cy="8" r="4" />
+                <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+              </svg>
+              <span>User</span>
+            </button>
+          </div>
+        </fieldset>
 
         {/* Google Login */}
 
@@ -143,7 +175,7 @@ function Login() {
             alt=""
           />
 
-          {loading ? "Connecting..." : "Continue with Google"}
+          {loading ? "Connecting..." : `Continue with Google as ${accountType === "college" ? "College" : "User"}`}
 
         </button>
 
@@ -251,7 +283,9 @@ function Login() {
             type="submit"
             disabled={loading}
           >
-            {loading ? "Signing in..." : "Sign in"}
+            {loading
+              ? "Signing in..."
+              : `Sign in as ${accountType === "college" ? "College" : "User"}`}
           </button>
 
         </form>

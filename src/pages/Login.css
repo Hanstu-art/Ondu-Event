@@ -39,6 +39,72 @@
   font-size: 14px;
 }
 
+.login-account-type {
+  min-width: 0;
+  margin: 0 0 20px;
+  padding: 0;
+  border: 0;
+}
+
+.login-account-type legend {
+  margin-bottom: 9px;
+  color: #333;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.login-account-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.login-account-option {
+  display: flex;
+  min-height: 58px;
+  align-items: center;
+  gap: 10px;
+  padding: 0 13px;
+  border: 1px solid #dedfe3;
+  border-radius: 8px;
+  background: #fff;
+  color: #535d6d;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.login-account-option svg {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.login-account-option:hover {
+  border-color: #9aabc0;
+  background: #f8f9fb;
+}
+
+.login-account-option.is-selected {
+  border-color: #1f3a5f;
+  background: #f1f4f8;
+  color: #1f3a5f;
+  box-shadow: inset 0 0 0 1px #1f3a5f;
+}
+
+.login-account-option:focus-visible {
+  outline: 2px solid #c9a227;
+  outline-offset: 2px;
+}
+
 .login-form {
   display: grid;
   gap: 18px;
