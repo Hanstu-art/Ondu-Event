@@ -26,6 +26,29 @@ import { auth, db } from "../services/firebase";
 
 const AuthContext = createContext(null);
 
+async function getProfileForRole(currentUser, expectedRole) {
+  let userSnap;
+
+  try {
+    userSnap = await getDoc(doc(db, "users", currentUser.uid));
+  } catch (error) {
+    await signOut(auth);
+    throw error;
+  }
+
+  const profile = userSnap.exists() ? userSnap.data() : null;
+  const actualRole = profile?.role || "student";
+
+  if (actualRole !== expectedRole) {
+    await signOut(auth);
+    const error = new Error("This account belongs to a different account type.");
+    error.code = "auth/account-type-mismatch";
+    throw error;
+  }
+
+  return profile;
+}
+
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
   const [profile, setProfile] = useState(null);
@@ -61,8 +84,7 @@ export function AuthProvider({ children }) {
     return () => unsubscribe();
   }, []);
 
-  // Email registration
-  const register = async (name, email, password) => {
+  const createAccount = async (profileData, email, password) => {
     const result = await createUserWithEmailAndPassword(
       auth,
       email,
@@ -72,34 +94,58 @@ export function AuthProvider({ children }) {
     const userRef = doc(db, "users", result.user.uid);
 
     const userData = {
-      name,
+      ...profileData,
       email,
-      photoURL: "",
-      phoneNumber: "",
-      phoneVerified: false,
-      role: "student",
-      interests: [],
       createdAt: serverTimestamp()
     };
 
     await setDoc(userRef, userData);
 
+    setUser(result.user);
     setProfile(userData);
 
     return result;
   };
 
+  // Email registration
+  const register = async (name, email, password) => {
+    return createAccount({
+      name,
+      photoURL: "",
+      phoneNumber: "",
+      phoneVerified: false,
+      role: "student",
+      interests: []
+    }, email, password);
+  };
+
+  const registerCollege = async (collegeName, contactName, email, password) => {
+    return createAccount({
+      name: contactName,
+      collegeName,
+      photoURL: "",
+      phoneNumber: "",
+      phoneVerified: false,
+      role: "college",
+      interests: []
+    }, email, password);
+  };
+
   // Email login
-  const login = async (email, password) => {
-    return signInWithEmailAndPassword(
+  const login = async (email, password, expectedRole = "student") => {
+    const result = await signInWithEmailAndPassword(
       auth,
       email,
       password
     );
+
+    const accountProfile = await getProfileForRole(result.user, expectedRole);
+    setProfile(accountProfile);
+    return result;
   };
 
   // Google login and registration
-  const googleLogin = async () => {
+  const googleLogin = async (expectedRole = "student") => {
     const provider = new GoogleAuthProvider();
 
     provider.setCustomParameters({
@@ -109,16 +155,16 @@ export function AuthProvider({ children }) {
     const result = await signInWithPopup(auth, provider);
 
     const userRef = doc(db, "users", result.user.uid);
-    const userSnap = await getDoc(userRef);
+    const existingProfile = await getProfileForRole(result.user, expectedRole);
 
-    if (!userSnap.exists()) {
+    if (!existingProfile) {
       const userData = {
         name: result.user.displayName || "",
         email: result.user.email || "",
         photoURL: result.user.photoURL || "",
         phoneNumber: result.user.phoneNumber || "",
         phoneVerified: false,
-        role: "student",
+        role: expectedRole,
         interests: [],
         createdAt: serverTimestamp()
       };
@@ -126,7 +172,7 @@ export function AuthProvider({ children }) {
       await setDoc(userRef, userData);
       setProfile(userData);
     } else {
-      setProfile(userSnap.data());
+      setProfile(existingProfile);
     }
 
     return result;
@@ -149,6 +195,7 @@ export function AuthProvider({ children }) {
         profile,
         loading,
         register,
+        registerCollege,
         login,
         googleLogin,
         resetPassword,

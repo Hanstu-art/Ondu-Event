@@ -1,17 +1,46 @@
-import { Routes, Route } from "react-router-dom";
+import { Navigate, Routes, Route } from "react-router-dom";
 
+import { useAuth } from "./context/AuthContext";
 import Home from "./pages/home";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
+import CollegeRegister from "./pages/CollegeRegister";
 import Admin from "./pages/admin";
+
+function CollegeRoute({ children }) {
+  const { user, profile, loading } = useAuth();
+
+  if (loading) {
+    return <main aria-busy="true" className="college-route-loading">Loading...</main>;
+  }
+
+  if (!user) {
+    return <Navigate to="/college/login" replace />;
+  }
+
+  if (profile?.role !== "college") {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
 
 function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/college/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
-      <Route path="/admin" element={<Admin />} />
+      <Route path="/college/register" element={<CollegeRegister />} />
+      <Route
+        path="/admin"
+        element={
+          <CollegeRoute>
+            <Admin />
+          </CollegeRoute>
+        }
+      />
     </Routes>
   );
 }

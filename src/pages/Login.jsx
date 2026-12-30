@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 
 import { useAuth } from "../context/AuthContext";
 
@@ -10,13 +10,15 @@ function Login() {
   const { login, googleLogin, resetPassword } = useAuth();
 
   const navigate = useNavigate();
+  const location = useLocation();
+  const accountType = location.pathname === "/college/login"
+    ? "college"
+    : "user";
 
   const emailInput = useRef(null);
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [accountType, setAccountType] = useState("user");
-
   const [showPassword, setShowPassword] = useState(false);
 
   const [error, setError] = useState("");
@@ -34,14 +36,24 @@ function Login() {
     setLoading(true);
 
     try {
-      await login(email.trim(), password);
+      await login(
+        email.trim(),
+        password,
+        accountType === "college" ? "college" : "student"
+      );
 
-      navigate("/", { replace: true });
+      navigate(accountType === "college" ? "/admin" : "/", { replace: true });
 
     } catch (err) {
       console.error(err);
 
-      if (err.code === "auth/invalid-credential") {
+      if (err.code === "auth/account-type-mismatch") {
+        setError(
+          accountType === "college"
+            ? "This is a user account. Choose User sign in instead."
+            : "This is a college account. Choose College sign in instead."
+        );
+      } else if (err.code === "auth/invalid-credential") {
         setError("Incorrect email or password.");
       } else if (err.code === "auth/invalid-email") {
         setError("Enter a valid email address.");
@@ -63,14 +75,16 @@ function Login() {
     setLoading(true);
 
     try {
-      await googleLogin();
+      await googleLogin("student");
 
       navigate("/", { replace: true });
 
     } catch (err) {
       console.error("Google login error:", err);
 
-      if (err.code === "auth/popup-closed-by-user") {
+      if (err.code === "auth/account-type-mismatch") {
+        setError("This is a college account. Choose College sign in instead.");
+      } else if (err.code === "auth/popup-closed-by-user") {
         setError("Google sign-in was cancelled.");
       } else if (err.code === "auth/popup-blocked") {
         setError("Please allow popups for this website.");
@@ -124,7 +138,7 @@ function Login() {
           NammaEvents
         </Link>
 
-        <h1>Sign in</h1>
+        <h1>{accountType === "college" ? "College sign in" : "Sign in"}</h1>
 
         <p className="login-subtitle">
           {accountType === "college"
@@ -138,7 +152,7 @@ function Login() {
             <button
               aria-pressed={accountType === "college"}
               className={`login-account-option${accountType === "college" ? " is-selected" : ""}`}
-              onClick={() => setAccountType("college")}
+              onClick={() => navigate("/college/login")}
               type="button"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -149,7 +163,7 @@ function Login() {
             <button
               aria-pressed={accountType === "user"}
               className={`login-account-option${accountType === "user" ? " is-selected" : ""}`}
-              onClick={() => setAccountType("user")}
+              onClick={() => navigate("/login")}
               type="button"
             >
               <svg aria-hidden="true" viewBox="0 0 24 24">
@@ -163,25 +177,26 @@ function Login() {
 
         {/* Google Login */}
 
-        <button
-          type="button"
-          className="google-login-button"
-          onClick={handleGoogleLogin}
-          disabled={loading}
-        >
+        {accountType === "user" && (
+          <>
+            <button
+              type="button"
+              className="google-login-button"
+              onClick={handleGoogleLogin}
+              disabled={loading}
+            >
+              <img
+                src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                alt=""
+              />
+              {loading ? "Connecting..." : "Continue with Google"}
+            </button>
 
-          <img
-            src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
-            alt=""
-          />
-
-          {loading ? "Connecting..." : `Continue with Google as ${accountType === "college" ? "College" : "User"}`}
-
-        </button>
-
-        <div className="login-divider">
-          <span>OR</span>
-        </div>
+            <div className="login-divider">
+              <span>OR</span>
+            </div>
+          </>
+        )}
 
         {/* Email Login */}
 
@@ -291,8 +306,12 @@ function Login() {
         </form>
 
         <p className="login-signup">
-          Don't have an account?
-          <Link to="/register"> Create one</Link>
+          {accountType === "college"
+            ? "Is your college new to NammaEvents?"
+            : "Don't have an account?"}
+          <Link to={accountType === "college" ? "/college/register" : "/register"}>
+            {accountType === "college" ? " Register your college" : " Create one"}
+          </Link>
         </p>
 
         <Link className="login-back-link" to="/">

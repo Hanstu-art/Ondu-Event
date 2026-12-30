@@ -1,0 +1,23 @@
+.college-register-card .college-register-eyebrow {
+  margin: -10px 0 8px;
+  color: #8a6d2f;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+}
+
+.college-register-card .register-submit {
+  background: #1f3a5f;
+}
+
+.college-register-card .register-submit:hover {
+  background: #294a75;
+}
+
+.college-register-card .register-field input:focus {
+  outline-color: #1f3a5f;
+}
+
+.college-register-card .register-login a {
+  color: #1f3a5f;
+}
