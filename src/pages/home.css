@@ -1,56 +1,56 @@
 
 .home-page {
   min-height: 100vh;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  padding: 20px;
-
+  display: grid;
+  place-items: center;
+  padding: 44px 20px;
   background:
-    radial-gradient(circle at top left, #e4eafa, transparent 40%),
-    radial-gradient(circle at bottom right, #f1e3e7, transparent 40%),
+    radial-gradient(circle at 5% 5%, #e4eafa 0, transparent 38%),
+    radial-gradient(circle at 95% 95%, #f1e3e7 0, transparent 38%),
     #f7f8fc;
-
   font-family: "Segoe UI", Arial, sans-serif;
 }
 
-/* Welcome Card */
-
 .welcome-card {
-  width: 100%;
-  max-width: 440px;
-  padding: 45px 35px;
-  background: white;
-  border-radius: 16px;
-  text-align: center;
-
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.08);
+  width: min(100%, 850px);
+  padding: 42px;
+  border: 1px solid #edf0f5;
+  border-radius: 20px;
+  background: #fff;
+  box-shadow: 0 20px 60px #17243b12;
 }
 
-/* Branding */
-
-.brand-icon {
-  width: 65px;
-  height: 65px;
-  margin: 0 auto 15px;
-
+.welcome-header {
   display: flex;
   align-items: center;
   justify-content: center;
+  gap: 13px;
+  text-align: left;
+}
 
+.brand-icon {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 14px;
   background: #fcfcfc;
-  color: white;
+}
 
-  font-size: 35px;
-  font-weight: 800;
-
-  border-radius: 15px;
+.brand-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
 }
 
 .welcome-card h1 {
-  font-size: 34px;
   color: #06357a;
+  font-size: 27px;
   font-weight: 800;
+  letter-spacing: -0.7px;
 }
 
 .welcome-card h1 span {
@@ -58,86 +58,180 @@
 }
 
 .welcome-tagline {
+  margin-top: 4px;
   color: #8992a3;
-  font-size: 13px;
-  margin-top: 8px;
+  font-size: 11px;
 }
 
-.welcome-divider {
-  width: 55px;
-  height: 3px;
-  background: #d9a441;
-  margin: 28px auto;
-  border-radius: 5px;
+.welcome-intro {
+  max-width: 520px;
+  margin: 37px auto 27px;
+  text-align: center;
 }
 
-/* Welcome Text */
+.welcome-eyebrow {
+  margin-bottom: 8px;
+  color: #9a7b3c;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 1.3px;
+}
 
-.welcome-card h2 {
+.welcome-card .welcome-intro h2 {
+  margin-bottom: 9px;
   color: #17243b;
-  font-size: 25px;
-  margin-bottom: 12px;
+  font-size: clamp(24px, 4vw, 31px);
+  letter-spacing: -0.7px;
 }
 
 .welcome-description {
-  color: #667085;
-  font-size: 14px;
+  color: #778295;
+  font-size: 13px;
   line-height: 1.7;
-  margin-bottom: 30px;
 }
 
-/* Buttons */
+.home-account-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
 
-.auth-buttons {
+.home-account-card {
   display: flex;
+  min-height: 270px;
   flex-direction: column;
-  gap: 14px;
+  align-items: flex-start;
+  padding: 22px;
+  border: 1px solid #e8edf4;
+  border-radius: 13px;
+  background: #fff;
+  transition: border-color 160ms ease, box-shadow 160ms ease, transform 160ms ease;
 }
 
-.auth-buttons a {
-  padding: 14px;
-  border-radius: 8px;
+.home-account-card:hover {
+  transform: translateY(-2px);
+  border-color: #ccd7e5;
+  box-shadow: 0 12px 28px #17243b0d;
+}
 
-  font-size: 15px;
+.home-account-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  place-items: center;
+  margin-bottom: 17px;
+  border-radius: 11px;
+  background: #edf2f9;
+  color: #254e7e;
+}
+
+.home-account-icon svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.7;
+}
+
+.home-college-card .home-account-icon {
+  background: #f8f1e5;
+  color: #9c762e;
+}
+
+.home-account-kicker {
+  color: #909aaa;
+  font-size: 9px;
   font-weight: 700;
+  letter-spacing: 1px;
+}
 
+.home-account-card h3 {
+  margin-top: 6px;
+  color: #1b2941;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.home-account-description {
+  margin-top: 7px;
+  color: #7a8595;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.home-account-actions {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 19px;
+}
+
+.home-account-actions a {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 650;
+  text-align: center;
   text-decoration: none;
-  transition: 0.3s;
+  transition: background 160ms ease, color 160ms ease;
 }
 
-.welcome-login {
-  background: #06357a;
-  color: white;
+.home-account-login {
+  background: #1f3a5f;
+  color: #fff;
 }
 
-.welcome-login:hover {
-  background: #890c25;
+.home-account-login:hover {
+  background: #294a75;
 }
 
-.welcome-register {
-  background: white;
-  color: #06357a;
-  border: 1px solid #06357a;
+.home-account-register {
+  border: 1px solid #dfe5ed;
+  background: #fff;
+  color: #34445d;
 }
 
-.welcome-register:hover {
-  background: #f0f3fa;
+.home-account-register:hover {
+  background: #f6f8fb;
+}
+
+.home-account-actions a:focus-visible {
+  outline: 2px solid #c9a227;
+  outline-offset: 2px;
 }
 
 .welcome-footer {
-  margin-top: 35px;
-  font-size: 12px;
+  margin-top: 26px;
   color: #a0a7b4;
+  font-size: 11px;
+  text-align: center;
 }
 
-/* Mobile */
-
-@media (max-width: 480px) {
-  .welcome-card {
-    padding: 35px 23px;
+@media (max-width: 600px) {
+  .home-page {
+    padding: 20px 14px;
   }
 
-  .welcome-card h1 {
-    font-size: 29px;
+  .welcome-card {
+    padding: 28px 20px;
+  }
+
+  .home-account-options {
+    grid-template-columns: 1fr;
+  }
+
+  .home-account-card {
+    min-height: auto;
+  }
+
+  .home-account-actions {
+    margin-top: 0;
   }
 }
