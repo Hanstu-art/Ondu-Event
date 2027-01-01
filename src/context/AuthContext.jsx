@@ -8,206 +8,477 @@ import {
 import {
   onAuthStateChanged,
   signInWithEmailAndPassword,
-  sendPasswordResetEmail,
   createUserWithEmailAndPassword,
+  sendPasswordResetEmail,
   signOut,
   GoogleAuthProvider,
   signInWithPopup
 } from "firebase/auth";
 
 import {
-  doc,
-  getDoc,
-  setDoc,
+  ref,
+  get,
+  set,
   serverTimestamp
-} from "firebase/firestore";
+} from "firebase/database";
 
-import { auth, db } from "../services/firebase";
+import {
+  auth,
+  realtimeDB
+} from "../services/firebase";
+
 
 const AuthContext = createContext(null);
 
-async function getProfileForRole(currentUser, expectedRole) {
-  let userSnap;
 
-  try {
-    userSnap = await getDoc(doc(db, "users", currentUser.uid));
-  } catch (error) {
-    await signOut(auth);
-    throw error;
+// ========================================
+// GET USER PROFILE
+// ========================================
+
+async function getUserProfile(uid) {
+
+  const userRef = ref(
+    realtimeDB,
+    `userProfiles/${uid}`
+  );
+
+  const snapshot = await get(userRef);
+
+  if (snapshot.exists()) {
+    return snapshot.val();
   }
 
-  const profile = userSnap.exists() ? userSnap.data() : null;
-  const actualRole = profile?.role || "student";
-
-  if (actualRole !== expectedRole) {
-    await signOut(auth);
-    const error = new Error("This account belongs to a different account type.");
-    error.code = "auth/account-type-mismatch";
-    throw error;
-  }
-
-  return profile;
+  return null;
 }
 
+
+// ========================================
+// SAVE USER PROFILE
+// ========================================
+
+async function saveUserProfile(uid, userData) {
+
+  const userRef = ref(
+    realtimeDB,
+    `userProfiles/${uid}`
+  );
+
+  await set(userRef, {
+    ...userData,
+    updatedAt: serverTimestamp()
+  });
+
+}
+
+
+// ========================================
+// AUTHENTICATION PROVIDER
+// ========================================
+
 export function AuthProvider({ children }) {
+
   const [user, setUser] = useState(null);
+
   const [profile, setProfile] = useState(null);
+
   const [loading, setLoading] = useState(true);
 
-  // Monitor authentication state
+
+  // ========================================
+  // MONITOR AUTHENTICATION
+  // ========================================
+
   useEffect(() => {
+
     const unsubscribe = onAuthStateChanged(
       auth,
+
       async (currentUser) => {
+
         setUser(currentUser);
 
-        try {
-          if (currentUser) {
-            const userRef = doc(db, "users", currentUser.uid);
-            const userSnap = await getDoc(userRef);
+        if (!currentUser) {
 
-            setProfile(
-              userSnap.exists() ? userSnap.data() : null
-            );
-          } else {
-            setProfile(null);
-          }
-        } catch (error) {
-          console.error("Profile loading error:", error);
           setProfile(null);
-        } finally {
           setLoading(false);
+
+          return;
+
         }
+
+        setLoading(true);
+
+        try {
+
+          const userProfile = await getUserProfile(
+            currentUser.uid
+          );
+
+          setProfile(userProfile);
+
+        } catch (error) {
+
+          console.error(
+            "Profile loading error:",
+            error
+          );
+
+          setProfile(null);
+
+        } finally {
+
+          setLoading(false);
+
+        }
+
       }
+
     );
 
     return () => unsubscribe();
+
   }, []);
 
-  const createAccount = async (profileData, email, password) => {
+
+  // ========================================
+  // CREATE ACCOUNT
+  // ========================================
+
+  const createAccount = async (
+    profileData,
+    email,
+    password
+  ) => {
+
     const result = await createUserWithEmailAndPassword(
       auth,
       email,
       password
     );
 
-    const userRef = doc(db, "users", result.user.uid);
-
     const userData = {
+
       ...profileData,
+
       email,
-      createdAt: serverTimestamp()
+
+      createdAt: Date.now()
+
     };
 
-    await setDoc(userRef, userData);
+    try {
 
-    setUser(result.user);
-    setProfile(userData);
+      await saveUserProfile(
+        result.user.uid,
+        userData
+      );
 
-    return result;
+      setUser(result.user);
+
+      setProfile(userData);
+
+      return result;
+
+    } catch (error) {
+
+      await signOut(auth);
+
+      throw error;
+
+    }
+
   };
 
-  // Email registration
-  const register = async (name, email, password) => {
+
+  // ========================================
+  // STUDENT REGISTRATION
+  // ========================================
+
+  const register = async (
+    name,
+    email,
+    password
+  ) => {
+
     return createAccount({
+
       name,
-      photoURL: "",
-      phoneNumber: "",
-      phoneVerified: false,
+
       role: "student",
-      interests: []
-    }, email, password);
-  };
 
-  const registerCollege = async (collegeName, contactName, email, password) => {
-    return createAccount({
-      name: contactName,
-      collegeName,
       photoURL: "",
+
       phoneNumber: "",
+
       phoneVerified: false,
-      role: "college",
+
       interests: []
+
     }, email, password);
+
   };
 
-  // Email login
-  const login = async (email, password, expectedRole = "student") => {
+
+  // ========================================
+  // COLLEGE REGISTRATION
+  // ========================================
+
+  const registerCollege = async (
+    collegeName,
+    contactName,
+    email,
+    password
+  ) => {
+
+    return createAccount({
+
+      name: contactName,
+
+      collegeName,
+
+      role: "college",
+
+      photoURL: "",
+
+      phoneNumber: "",
+
+      phoneVerified: false,
+
+      interests: []
+
+    }, email, password);
+
+  };
+
+
+  // ========================================
+  // EMAIL LOGIN
+  // ========================================
+
+  const login = async (
+    email,
+    password,
+    expectedRole = "student"
+  ) => {
+
     const result = await signInWithEmailAndPassword(
       auth,
       email,
       password
     );
 
-    const accountProfile = await getProfileForRole(result.user, expectedRole);
-    setProfile(accountProfile);
-    return result;
+    try {
+
+      const userProfile = await getUserProfile(
+        result.user.uid
+      );
+
+      if (!userProfile) {
+
+        const error = new Error(
+          "User profile not found in Realtime Database."
+        );
+
+        error.code = "auth/profile-not-found";
+
+        throw error;
+
+      }
+
+      const actualRole = userProfile.role || "student";
+
+      if (actualRole !== expectedRole) {
+
+        const error = new Error(
+          "This account belongs to another account type."
+        );
+
+        error.code = "auth/account-type-mismatch";
+
+        throw error;
+
+      }
+
+      setProfile(userProfile);
+
+      return result;
+
+    } catch (error) {
+
+      await signOut(auth);
+
+      throw error;
+
+    }
+
   };
 
-  // Google login and registration
-  const googleLogin = async (expectedRole = "student") => {
+
+  // ========================================
+  // GOOGLE LOGIN / REGISTRATION
+  // ========================================
+
+  const googleLogin = async (
+    expectedRole = "student"
+  ) => {
+
     const provider = new GoogleAuthProvider();
 
     provider.setCustomParameters({
       prompt: "select_account"
     });
 
-    const result = await signInWithPopup(auth, provider);
+    const result = await signInWithPopup(
+      auth,
+      provider
+    );
 
-    const userRef = doc(db, "users", result.user.uid);
-    const existingProfile = await getProfileForRole(result.user, expectedRole);
+    try {
 
-    if (!existingProfile) {
-      const userData = {
-        name: result.user.displayName || "",
-        email: result.user.email || "",
-        photoURL: result.user.photoURL || "",
-        phoneNumber: result.user.phoneNumber || "",
-        phoneVerified: false,
-        role: expectedRole,
-        interests: [],
-        createdAt: serverTimestamp()
-      };
+      let userProfile = await getUserProfile(
+        result.user.uid
+      );
 
-      await setDoc(userRef, userData);
-      setProfile(userData);
-    } else {
-      setProfile(existingProfile);
+      // Existing user
+      if (userProfile) {
+
+        if (userProfile.role !== expectedRole) {
+
+          const error = new Error(
+            "Incorrect account type."
+          );
+
+          error.code = "auth/account-type-mismatch";
+
+          throw error;
+
+        }
+
+      }
+
+      // New Google user
+      else {
+
+        userProfile = {
+
+          name: result.user.displayName || "",
+
+          email: result.user.email || "",
+
+          photoURL: result.user.photoURL || "",
+
+          phoneNumber: result.user.phoneNumber || "",
+
+          phoneVerified: false,
+
+          role: expectedRole,
+
+          interests: [],
+
+          createdAt: Date.now()
+
+        };
+
+        await saveUserProfile(
+          result.user.uid,
+          userProfile
+        );
+
+      }
+
+      setUser(result.user);
+
+      setProfile(userProfile);
+
+      return result;
+
+    } catch (error) {
+
+      await signOut(auth);
+
+      throw error;
+
     }
 
-    return result;
   };
 
-  // Forgot password
+
+  // ========================================
+  // FORGOT PASSWORD
+  // ========================================
+
   const resetPassword = async (email) => {
-    return sendPasswordResetEmail(auth, email);
+
+    return sendPasswordResetEmail(
+      auth,
+      email
+    );
+
   };
 
-  // Logout
+
+  // ========================================
+  // LOGOUT
+  // ========================================
+
   const logout = async () => {
+
+    setProfile(null);
+
+    setUser(null);
+
     return signOut(auth);
+
   };
+
+
+  // ========================================
+  // PROVIDER
+  // ========================================
 
   return (
+
     <AuthContext.Provider
+
       value={{
+
         user,
+
         profile,
+
         loading,
+
         register,
+
         registerCollege,
+
         login,
+
         googleLogin,
+
         resetPassword,
+
         logout
+
       }}
+
     >
+
       {children}
+
     </AuthContext.Provider>
+
   );
+
 }
 
-// Authentication hook
+
+// ========================================
+// AUTHENTICATION HOOK
+// ========================================
+
 export function useAuth() {
+
   return useContext(AuthContext);
+
 }
