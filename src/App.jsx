@@ -54,6 +54,7 @@ function App() {
       <Route path="/college/login" element={<Login />} />
       <Route path="/developer/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
+      <Route path="/DeveloperAdmin" element={<DeveloperAdmin />} />
       <Route path="/college/register" element={<CollegeRegister />} />
       <Route
         path="/admin"
