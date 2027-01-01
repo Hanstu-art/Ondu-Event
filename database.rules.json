@@ -1,0 +1,50 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "events": {
+      ".read": true,
+      "$eventId": {
+        ".write": "auth != null && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || (root.child('userProfiles').child(auth.uid).child('role').val() === 'college' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.child('ownerId').val() === auth.uid && newData.child('ownerId').val() === auth.uid))))",
+        ".validate": "!newData.child('ownerId').exists() || newData.child('ownerId').isString()"
+      }
+    },
+    "programmes": {
+      ".read": true,
+      "$programmeId": {
+        ".write": "auth != null && root.child('userProfiles').child(auth.uid).child('role').val() === 'developer'"
+      }
+    },
+    "userProfiles": {
+      ".read": "auth != null && root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && query.orderByChild === 'role' && query.equalTo === 'college'",
+      ".indexOn": ["role"],
+      "$uid": {
+        ".read": "auth != null && (auth.uid === $uid || (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && data.child('role').val() === 'college'))",
+        ".write": "auth != null && ((auth.uid === $uid && ((!data.exists() && (newData.child('role').val() === 'student' || newData.child('role').val() === 'college')) || (data.exists() && newData.child('role').val() === data.child('role').val()))) || (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && data.child('role').val() === 'college' && newData.child('role').val() === 'college'))",
+        ".validate": "(!data.exists() || newData.child('role').val() === data.child('role').val()) && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || newData.child('disabled').val() === data.child('disabled').val())"
+      }
+    },
+    "eventRegistrations": {
+      "$eventId": {
+        ".read": "auth != null && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || (root.child('events').child($eventId).child('ownerId').val() === auth.uid && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true))",
+        ".write": "auth != null && root.child('userProfiles').child(auth.uid).child('role').val() === 'developer'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && root.child('userProfiles').child(auth.uid).child('role').val() === 'student' && root.child('events').child($eventId).child('ownerId').exists() && root.child('events').child($eventId).child('published').val() !== false",
+          ".validate": "newData.hasChildren(['name', 'email', 'createdAt']) && newData.child('name').isString() && newData.child('email').isString() && newData.child('createdAt').isNumber()"
+        }
+      }
+    },
+    "eventInterests": {
+      "$eventId": {
+        ".read": "auth != null && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || (root.child('events').child($eventId).child('ownerId').val() === auth.uid && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true))",
+        ".write": "auth != null && root.child('userProfiles').child(auth.uid).child('role').val() === 'developer'",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid && root.child('userProfiles').child(auth.uid).child('role').val() === 'student' && root.child('events').child($eventId).child('ownerId').exists() && root.child('events').child($eventId).child('published').val() !== false",
+          ".validate": "newData.hasChildren(['name', 'email', 'createdAt']) && newData.child('name').isString() && newData.child('email').isString() && newData.child('createdAt').isNumber()"
+        }
+      }
+    }
+  }
+}

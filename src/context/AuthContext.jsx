@@ -18,6 +18,7 @@ import {
 import {
   ref,
   get,
+  onValue,
   set,
   serverTimestamp
 } from "firebase/database";
@@ -138,6 +139,23 @@ export function AuthProvider({ children }) {
     return () => unsubscribe();
 
   }, []);
+
+  useEffect(() => {
+    if (!user) return undefined;
+
+    const unsubscribe = onValue(
+      ref(realtimeDB, `userProfiles/${user.uid}`),
+      (snapshot) => {
+        setProfile(snapshot.exists() ? snapshot.val() : null);
+      },
+      (error) => {
+        console.error("Profile subscription error:", error);
+        setProfile(null);
+      }
+    );
+
+    return () => unsubscribe();
+  }, [user]);
 
 
   // ========================================
@@ -285,6 +303,18 @@ export function AuthProvider({ children }) {
 
       }
 
+      if (userProfile.disabled === true) {
+
+        const error = new Error(
+          "This college account has been suspended."
+        );
+
+        error.code = "auth/account-disabled";
+
+        throw error;
+
+      }
+
       const actualRole = userProfile.role || "student";
 
       if (actualRole !== expectedRole) {
@@ -341,6 +371,18 @@ export function AuthProvider({ children }) {
 
       // Existing user
       if (userProfile) {
+
+        if (userProfile.disabled === true) {
+
+          const error = new Error(
+            "This account has been suspended."
+          );
+
+          error.code = "auth/account-disabled";
+
+          throw error;
+
+        }
 
         if (userProfile.role !== expectedRole) {
 

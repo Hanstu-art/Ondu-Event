@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import CollegeRegister from "./pages/CollegeRegister";
 import Admin from "./pages/admin";
+import DeveloperAdmin from "./pages/DeveloperAdmin";
 import Events from "./pages/Events";
 
 function CollegeRoute({ children }) {
@@ -19,7 +20,25 @@ function CollegeRoute({ children }) {
     return <Navigate to="/college/login" replace />;
   }
 
-  if (profile?.role !== "college") {
+  if (profile?.role !== "college" || profile.disabled === true) {
+    return <Navigate to="/" replace />;
+  }
+
+  return children;
+}
+
+function DeveloperRoute({ children }) {
+  const { user, profile, loading } = useAuth();
+
+  if (loading) {
+    return <main aria-busy="true" className="college-route-loading">Loading...</main>;
+  }
+
+  if (!user) {
+    return <Navigate to="/developer/login" replace />;
+  }
+
+  if (profile?.role !== "developer") {
     return <Navigate to="/" replace />;
   }
 
@@ -33,6 +52,7 @@ function App() {
       <Route path="/events" element={<Events />} />
       <Route path="/login" element={<Login />} />
       <Route path="/college/login" element={<Login />} />
+      <Route path="/developer/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/college/register" element={<CollegeRegister />} />
       <Route
@@ -41,6 +61,14 @@ function App() {
           <CollegeRoute>
             <Admin />
           </CollegeRoute>
+        }
+      />
+      <Route
+        path="/developer/admin"
+        element={
+          <DeveloperRoute>
+            <DeveloperAdmin />
+          </DeveloperRoute>
         }
       />
     </Routes>

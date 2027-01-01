@@ -26,7 +26,9 @@ function Login() {
   const accountType =
     location.pathname === "/college/login"
       ? "college"
-      : "user";
+      : location.pathname === "/developer/login"
+        ? "developer"
+        : "user";
 
   const emailInput = useRef(null);
 
@@ -69,9 +71,16 @@ function Login() {
 
       case "auth/account-type-mismatch":
 
+        if (accountType === "developer") {
+          return "This account is not authorized for developer tools.";
+        }
+
         return accountType === "college"
           ? "This is a user account. Choose User sign in instead."
           : "This is a college account. Choose College sign in instead.";
+
+      case "auth/account-disabled":
+        return "This account has been suspended. Contact the platform team.";
 
       case "auth/profile-not-found":
         return "Your account profile could not be found.";
@@ -126,7 +135,9 @@ function Login() {
 
         accountType === "college"
           ? "college"
-          : "student"
+          : accountType === "developer"
+            ? "developer"
+            : "student"
 
       );
 
@@ -134,7 +145,9 @@ function Login() {
 
         accountType === "college"
           ? "/admin"
-          : "/",
+          : accountType === "developer"
+            ? "/developer/admin"
+            : "/",
 
         { replace: true }
 
@@ -245,11 +258,11 @@ function Login() {
 
 
         <h1>
-
           {accountType === "college"
             ? "College sign in"
-            : "Sign in"}
-
+            : accountType === "developer"
+              ? "Developer sign in"
+              : "Sign in"}
         </h1>
 
 
@@ -257,13 +270,16 @@ function Login() {
 
           {accountType === "college"
             ? "Sign in to manage your college events."
-            : "Welcome back. Enter your details below."}
+            : accountType === "developer"
+              ? "Authorized platform developers only."
+              : "Welcome back. Enter your details below."}
 
         </p>
 
 
         {/* ACCOUNT TYPE */}
 
+        {accountType !== "developer" && (
         <fieldset className="login-account-type">
 
           <legend>Continue as</legend>
@@ -328,6 +344,7 @@ function Login() {
           </div>
 
         </fieldset>
+        )}
 
 
         {/* GOOGLE LOGIN */}
@@ -553,7 +570,9 @@ function Login() {
               : `Sign in as ${
                   accountType === "college"
                     ? "College"
-                    : "User"
+                    : accountType === "developer"
+                      ? "Developer"
+                      : "User"
                 }`}
 
           </button>
@@ -563,29 +582,28 @@ function Login() {
 
         {/* REGISTER */}
 
-        <p className="login-signup">
-
-          {accountType === "college"
-            ? "Is your college new to NammaEvents?"
-            : "Don't have an account?"}
-
-          <Link
-
-            to={
-              accountType === "college"
-                ? "/college/register"
-                : "/register"
-            }
-
-          >
-
+        {accountType === "developer" ? (
+          <p className="login-signup">
+            Developer accounts are provisioned by the platform team.
+          </p>
+        ) : (
+          <p className="login-signup">
             {accountType === "college"
-              ? " Register your college"
-              : " Create one"}
-
-          </Link>
-
-        </p>
+              ? "Is your college new to NammaEvents?"
+              : "Don't have an account?"}
+            <Link
+              to={
+                accountType === "college"
+                  ? "/college/register"
+                  : "/register"
+              }
+            >
+              {accountType === "college"
+                ? " Register your college"
+                : " Create one"}
+            </Link>
+          </p>
+        )}
 
 
         <Link

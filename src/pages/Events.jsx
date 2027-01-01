@@ -1,7 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { ref, onValue } from "firebase/database";
+import { Link, useNavigate } from "react-router-dom";
+import {
+  onValue,
+  ref,
+  remove,
+  serverTimestamp,
+  set,
+} from "firebase/database";
 
+import { useAuth } from "../context/AuthContext";
 import { realtimeDB } from "../services/firebase";
 import logo from "../assets/N E LOGO.png";
 
@@ -135,7 +142,10 @@ function Icon({ name, size = 18 }) {
 }
 
 function Events() {
+  const { user, profile } = useAuth();
+  const navigate = useNavigate();
   const [events, setEvents] = useState([]);
+  const [studentActions, setStudentActions] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -179,9 +189,11 @@ function Events() {
 
       // Convert Firebase data into event cards
       const formattedEvents = Object.entries(firebaseEvents)
-        .filter(([key, event]) => {
-          return event && typeof event === "object";
-        })
+        .filter(([, event]) => (
+          event &&
+          typeof event === "object" &&
+          event.published !== false
+        ))
         .map(([key, event], index) => {
           const dateInfo = formatEventDate(event.date);
 
@@ -200,7 +212,7 @@ function Events() {
 
             weekday: dateInfo.weekday,
 
-            time: formatTime(programmeTimes[key]),
+            time: formatTime(programmeTimes[key] || event.time),
 
             venue: event.venue || "Venue not announced",
 
@@ -218,8 +230,8 @@ function Events() {
             eligibility: event.eligibility || "Not specified",
 
             lastDate: event.last_date || "",
-
             poster: event.poster_file || "",
+            canRegister: Boolean(event.ownerId) && event.published !== false,
 
             accent: accents[index % accents.length]
           };
@@ -293,6 +305,55 @@ function Events() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!user || profile?.role !== "student") {
+      return undefined;
+    }
+
+    const unsubscribeActions = events.filter((event) => event.canRegister).flatMap((event) => [
+      onValue(
+        ref(realtimeDB, `eventRegistrations/${event.id}/${user.uid}`),
+        (snapshot) => {
+          setStudentActions((current) => ({
+            ...current,
+            [user.uid]: {
+              ...current[user.uid],
+              [event.id]: {
+                ...current[user.uid]?.[event.id],
+                registered: snapshot.exists(),
+              },
+            },
+          }));
+        },
+        (firebaseError) => {
+          console.error("Event registration status error:", firebaseError);
+          setNotice(`Unable to load registration status: ${firebaseError.message}`);
+        }
+      ),
+      onValue(
+        ref(realtimeDB, `eventInterests/${event.id}/${user.uid}`),
+        (snapshot) => {
+          setStudentActions((current) => ({
+            ...current,
+            [user.uid]: {
+              ...current[user.uid],
+              [event.id]: {
+                ...current[user.uid]?.[event.id],
+                interested: snapshot.exists(),
+              },
+            },
+          }));
+        },
+        (firebaseError) => {
+          console.error("Event interest status error:", firebaseError);
+          setNotice(`Unable to load interest status: ${firebaseError.message}`);
+        }
+      ),
+    ]);
+
+    return () => unsubscribeActions.forEach((unsubscribe) => unsubscribe());
+  }, [events, profile?.role, user]);
+
   // Get categories from Firebase
   const categories = useMemo(() => {
     const uniqueCategories = [
@@ -326,15 +387,76 @@ function Events() {
     });
   }, [events, category, query]);
 
-  // Interest button
-  function registerForEvent(eventName) {
-    setNotice(
-      `You're on the interest list for ${eventName}.`
+  function requireStudent() {
+    if (!user) {
+      setNotice("Sign in with a student account to continue.");
+      navigate("/login");
+      return false;
+    }
+
+    if (profile?.role !== "student") {
+      setNotice("Only student accounts can register or show interest.");
+      return false;
+    }
+
+    return true;
+  }
+
+  function getStudentDetails() {
+    return {
+      name: profile.name || user.displayName || "Student",
+      email: user.email || "",
+      createdAt: serverTimestamp(),
+    };
+  }
+
+  async function registerForEvent(event) {
+    if (!requireStudent()) return;
+    if (!event.canRegister) {
+      setNotice("This event is not yet accepting online registrations.");
+      return;
+    }
+    if (studentActions[user.uid]?.[event.id]?.registered) {
+      setNotice(`You're already registered for ${event.title}.`);
+      return;
+    }
+
+    try {
+      await set(
+        ref(realtimeDB, `eventRegistrations/${event.id}/${user.uid}`),
+        getStudentDetails()
+      );
+      setNotice(`You're registered for ${event.title}.`);
+    } catch (firebaseError) {
+      console.error("Event registration error:", firebaseError);
+      setNotice(`Unable to register: ${firebaseError.message}`);
+    }
+  }
+
+  async function toggleInterest(event) {
+    if (!requireStudent()) return;
+    if (!event.canRegister) {
+      setNotice("This event is not yet accepting online interest.");
+      return;
+    }
+
+    const interestRef = ref(
+      realtimeDB,
+      `eventInterests/${event.id}/${user.uid}`
     );
 
-    window.setTimeout(() => {
-      setNotice("");
-    }, 3000);
+    try {
+      if (studentActions[user.uid]?.[event.id]?.interested) {
+        await remove(interestRef);
+        setNotice(`Removed your interest in ${event.title}.`);
+      } else {
+        await set(interestRef, getStudentDetails());
+        setNotice(`You're on the interest list for ${event.title}.`);
+      }
+    } catch (firebaseError) {
+      console.error("Event interest update error:", firebaseError);
+      setNotice(`Unable to update your interest: ${firebaseError.message}`);
+    }
   }
 
   return (
@@ -655,16 +777,38 @@ function Events() {
                     {/* FOOTER */}
                     <div className="events-card-footer">
 
-                      <button
-                        type="button"
-                        onClick={() => registerForEvent(event.title)}
-                      >
-
-                        I'm interested
-
-                        <Icon name="arrow" size={16} />
-
-                      </button>
+                      <div className="events-card-actions">
+                        <button
+                          className="events-register-button"
+                          type="button"
+                          disabled={!event.canRegister}
+                          title={!event.canRegister
+                            ? "This event is not linked to a college account yet"
+                            : undefined}
+                          onClick={() => registerForEvent(event)}
+                        >
+                          {!event.canRegister
+                            ? "Registration unavailable"
+                            : studentActions[user?.uid]?.[event.id]?.registered
+                            ? "Registered"
+                            : "Register"}
+                        </button>
+                        <button
+                          className="events-interest-button"
+                          type="button"
+                          disabled={!event.canRegister}
+                          title={!event.canRegister
+                            ? "This event is not linked to a college account yet"
+                            : undefined}
+                          onClick={() => toggleInterest(event)}
+                        >
+                          {!event.canRegister
+                            ? "Interest unavailable"
+                            : studentActions[user?.uid]?.[event.id]?.interested
+                            ? "Interested ✓"
+                            : "I'm interested"}
+                        </button>
+                      </div>
 
                     </div>
 

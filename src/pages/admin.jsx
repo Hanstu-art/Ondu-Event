@@ -1,53 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { onValue, push, ref, set } from "firebase/database";
+import { useAuth } from "../context/AuthContext";
+import { realtimeDB } from "../services/firebase";
 import "./admin.css";
-
-const initialEvents = [
-  {
-    id: 1,
-    title: "Design for Tomorrow",
-    category: "Workshop",
-    date: "2027-01-18",
-    time: "10:00 AM",
-    venue: "Innovation Hub",
-    registrations: 128,
-    status: "Upcoming",
-    color: "violet",
-  },
-  {
-    id: 2,
-    title: "Campus Founders Meetup",
-    category: "Networking",
-    date: "2027-01-20",
-    time: "4:30 PM",
-    venue: "The Commons",
-    registrations: 86,
-    status: "Upcoming",
-    color: "blue",
-  },
-  {
-    id: 3,
-    title: "Autumn Music Night",
-    category: "Festival",
-    date: "2027-01-24",
-    time: "6:00 PM",
-    venue: "Open Air Theatre",
-    registrations: 312,
-    status: "Upcoming",
-    color: "orange",
-  },
-  {
-    id: 4,
-    title: "Introduction to Robotics",
-    category: "Workshop",
-    date: "2027-01-27",
-    time: "11:00 AM",
-    venue: "Engineering Block, Room 204",
-    registrations: 54,
-    status: "Draft",
-    color: "green",
-  },
-];
 
 const categoryColors = {
   Workshop: "violet",
@@ -89,6 +45,10 @@ function Icon({ name, size = 18 }) {
 }
 
 function formatDate(date) {
+  if (!date || Number.isNaN(new Date(`${date}T12:00:00`).getTime())) {
+    return "Date unavailable";
+  }
+
   return new Date(`${date}T12:00:00`).toLocaleDateString("en", {
     month: "short",
     day: "numeric",
@@ -97,8 +57,10 @@ function formatDate(date) {
 }
 
 function formatTime(time) {
-  if (!time.includes(":")) return time;
-  const [hours, minutes] = time.split(":");
+  if (!time) return "Time unavailable";
+  const normalizedTime = String(time);
+  if (!normalizedTime.includes(":")) return normalizedTime;
+  const [hours, minutes] = normalizedTime.split(":");
   return new Date(2000, 0, 1, Number(hours), Number(minutes)).toLocaleTimeString(
     "en",
     { hour: "numeric", minute: "2-digit" }
@@ -106,10 +68,18 @@ function formatTime(time) {
 }
 
 function Admin() {
-  const [events, setEvents] = useState(initialEvents);
+  const { user, profile, logout } = useAuth();
+  const [events, setEvents] = useState([]);
+  const [activity, setActivity] = useState({});
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [activityError, setActivityError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All events");
   const [showForm, setShowForm] = useState(false);
+  const [selectedEvent, setSelectedEvent] = useState(null);
+  const [savingEvent, setSavingEvent] = useState(false);
+  const [createError, setCreateError] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
     title: "",
@@ -117,7 +87,122 @@ function Admin() {
     date: "",
     time: "",
     venue: "",
+    description: "",
   });
+
+  useEffect(() => {
+    let eventsData = {};
+    let programmesData = {};
+    let eventsLoaded = false;
+    let programmesLoaded = false;
+    let hasError = false;
+
+    function updateEvents() {
+      if (!eventsLoaded || !programmesLoaded || hasError) return;
+
+      const programmeTimes = {};
+      Object.values(programmesData).forEach((programme) => {
+        if (!programme || typeof programme !== "object") return;
+
+        const eventId = programme.event_id;
+        if (eventId && programme.time && !programmeTimes[eventId]) {
+          programmeTimes[eventId] = programme.time;
+        }
+      });
+
+      const databaseEvents = Object.entries(eventsData)
+        .filter(([, event]) => (
+          event &&
+          typeof event === "object" &&
+          (
+            event.ownerId === user.uid ||
+            (!event.ownerId && event.college === profile?.collegeName)
+          )
+        ))
+        .map(([id, event]) => ({
+          id,
+          title: event.title || "Untitled event",
+          category: event.category || "Other",
+          date: event.date || "",
+          time: programmeTimes[id] || event.time || "",
+          venue: event.venue || "Venue not announced",
+          canManageActivity: event.ownerId === user.uid,
+          status: event.published === false
+            ? "Unpublished"
+            : typeof event.status === "string" ? event.status : "Upcoming",
+          color: categoryColors[event.category] || "blue",
+        }));
+
+      setEvents(databaseEvents);
+      setLoading(false);
+      setLoadError("");
+    }
+
+    function handleFirebaseError(error) {
+      if (hasError) return;
+      hasError = true;
+      console.error("Firebase events loading error:", error);
+      setLoadError(`Unable to load events: ${error.message}`);
+      setLoading(false);
+    }
+
+    const unsubscribeEvents = onValue(
+      ref(realtimeDB, "events"),
+      (snapshot) => {
+        eventsData = snapshot.val() || {};
+        eventsLoaded = true;
+        updateEvents();
+      },
+      handleFirebaseError
+    );
+    const unsubscribeProgrammes = onValue(
+      ref(realtimeDB, "programmes"),
+      (snapshot) => {
+        programmesData = snapshot.val() || {};
+        programmesLoaded = true;
+        updateEvents();
+      },
+      handleFirebaseError
+    );
+
+    return () => {
+      unsubscribeEvents();
+      unsubscribeProgrammes();
+    };
+  }, [profile?.collegeName, user.uid]);
+
+  useEffect(() => {
+    const unsubscribers = [];
+
+    events.forEach((event) => {
+      if (!event.canManageActivity) return;
+
+      [
+        ["registrations", `eventRegistrations/${event.id}`],
+        ["interested", `eventInterests/${event.id}`],
+      ].forEach(([kind, path]) => {
+        unsubscribers.push(onValue(
+          ref(realtimeDB, path),
+          (snapshot) => {
+            setActivity((current) => ({
+              ...current,
+              [event.id]: {
+                ...current[event.id],
+                [kind]: snapshot.val() || {},
+              },
+            }));
+            setActivityError("");
+          },
+          (error) => {
+            console.error(`Unable to load event ${kind}:`, error);
+            setActivityError(`Unable to load student ${kind}: ${error.message}`);
+          }
+        ));
+      });
+    });
+
+    return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
+  }, [events]);
 
   const filteredEvents = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
@@ -136,36 +221,57 @@ function Admin() {
   }, [events, filter, query]);
 
   const totalRegistrations = events.reduce(
-    (total, event) => total + event.registrations,
+    (total, event) =>
+      total + Object.keys(activity[event.id]?.registrations || {}).length,
+    0
+  );
+  const totalInterested = events.reduce(
+    (total, event) =>
+      total + Object.keys(activity[event.id]?.interested || {}).length,
     0
   );
   const upcomingCount = events.filter(
     (event) => event.status === "Upcoming"
   ).length;
 
-  function handleCreateEvent(event) {
+  async function handleCreateEvent(event) {
     event.preventDefault();
-    const newEvent = {
-      ...form,
-      id: Date.now(),
-      registrations: 0,
-      status: "Upcoming",
-      color: categoryColors[form.category] || "blue",
-    };
+    setCreateError("");
+    setSavingEvent(true);
 
-    setEvents((currentEvents) => [newEvent, ...currentEvents]);
-    setForm({
-      title: "",
-      category: "Workshop",
-      date: "",
-      time: "",
-      venue: "",
-    });
-    setShowForm(false);
-    setFilter("All events");
-    setQuery("");
-    setNotice("Event added to this preview.");
-    window.setTimeout(() => setNotice(""), 3200);
+    try {
+      const eventRef = push(ref(realtimeDB, "events"));
+      await set(eventRef, {
+        title: form.title.trim(),
+        category: form.category,
+        date: form.date,
+        time: form.time,
+        venue: form.venue.trim(),
+        description: form.description.trim(),
+        college: profile.collegeName,
+        ownerId: user.uid,
+        status: "Upcoming",
+        createdAt: Date.now(),
+      });
+
+      setForm({
+        title: "",
+        category: "Workshop",
+        date: "",
+        time: "",
+        venue: "",
+        description: "",
+      });
+      setShowForm(false);
+      setFilter("All events");
+      setQuery("");
+      setNotice("Event published and visible in the events directory.");
+    } catch (error) {
+      console.error("Event creation error:", error);
+      setCreateError(`Unable to create event: ${error.message}`);
+    } finally {
+      setSavingEvent(false);
+    }
   }
 
   return (
@@ -185,9 +291,9 @@ function Admin() {
             <Icon name="calendar" /> Events
             <span className="admin-nav-count">{events.length}</span>
           </a>
-          <span className="admin-nav-link is-disabled" aria-disabled="true" title="Coming soon">
-            <Icon name="people" /> Attendees <span className="admin-nav-soon">Soon</span>
-          </span>
+          <a className="admin-nav-link" href="#events">
+            <Icon name="people" /> Students
+          </a>
           <span className="admin-nav-link is-disabled" aria-disabled="true" title="Coming soon">
             <Icon name="chart" /> Insights <span className="admin-nav-soon">Soon</span>
           </span>
@@ -195,13 +301,15 @@ function Admin() {
 
         <div className="admin-sidebar-bottom">
           <div className="admin-profile">
-            <div className="admin-avatar" aria-hidden="true">A</div>
-            <div>
-              <strong>Event Admin</strong>
-              <span>Workspace</span>
+            <div className="admin-avatar" aria-hidden="true">
+              {(profile.name || profile.collegeName || "C").charAt(0).toUpperCase()}
             </div>
-            <button className="admin-icon-button" type="button" aria-label="Profile options">
-              <Icon name="more" />
+            <div>
+              <strong>{profile.name || "College admin"}</strong>
+              <span>{profile.collegeName}</span>
+            </div>
+            <button className="admin-icon-button" onClick={logout} type="button" aria-label="Sign out">
+              <Icon name="close" />
             </button>
           </div>
           <Link className="admin-home-link" to="/">← Back to NammaEvents</Link>
@@ -214,8 +322,10 @@ function Admin() {
             <span>Workspace</span><span>/</span><strong>Events</strong>
           </div>
           <div className="admin-topbar-actions">
-            <span className="admin-live-indicator"><i /> Preview workspace</span>
-            <div className="admin-topbar-avatar" aria-label="Event Admin">A</div>
+            <span className="admin-live-indicator"><i /> Live database</span>
+            <div className="admin-topbar-avatar" aria-label={profile.name || "College admin"}>
+              {(profile.name || profile.collegeName || "C").charAt(0).toUpperCase()}
+            </div>
           </div>
         </header>
 
@@ -223,15 +333,15 @@ function Admin() {
           <section className="admin-heading">
             <div>
               <p className="admin-eyebrow">EVENT MANAGEMENT</p>
-              <h1>Good morning, Admin <span aria-hidden="true">✦</span></h1>
-              <p className="admin-subtitle">Here&apos;s what&apos;s happening across your campus.</p>
+              <h1>Welcome, {profile.name || "College admin"} <span aria-hidden="true">✦</span></h1>
+              <p className="admin-subtitle">
+                Manage events and student activity for {profile.collegeName || "your college"}.
+              </p>
             </div>
             <button className="admin-create-button" onClick={() => setShowForm(true)} type="button">
               <Icon name="plus" size={19} /> Create event
             </button>
           </section>
-
-          {notice && <p className="admin-notice" role="status">{notice}</p>}
 
           <section className="admin-stats" aria-label="Event summary">
             <article className="admin-stat-card">
@@ -246,22 +356,28 @@ function Admin() {
             </article>
             <article className="admin-stat-card">
               <div className="admin-stat-top"><span>Registrations</span><span className="admin-stat-icon stat-icon-violet"><Icon name="people" /></span></div>
-              <strong>{totalRegistrations.toLocaleString()}</strong>
-              <p><span className="admin-stat-note">Across all events</span></p>
+              <strong>{totalRegistrations}</strong>
+              <p><span className="admin-stat-note">Student event registrations</span></p>
             </article>
             <article className="admin-stat-card admin-highlight-card">
-              <div className="admin-stat-top"><span>Needs attention</span><span className="admin-stat-icon stat-icon-gold"><Icon name="chart" /></span></div>
-              <strong>{events.filter((event) => event.status === "Draft").length}</strong>
-              <p><span className="admin-stat-note">Drafts to review</span></p>
+              <div className="admin-stat-top"><span>Interested</span><span className="admin-stat-icon stat-icon-gold"><Icon name="chart" /></span></div>
+              <strong>{totalInterested}</strong>
+              <p><span className="admin-stat-note">Students following your events</span></p>
             </article>
           </section>
+
+          {(notice || activityError) && (
+            <p className="admin-notice" role={activityError ? "alert" : "status"}>
+              {activityError || notice}
+            </p>
+          )}
 
           <section className="admin-events-panel" id="events">
             <div className="admin-panel-heading">
               <div>
                 <div className="admin-title-with-tag">
                   <h2>Your events</h2>
-                  <span className="admin-sample-tag">SAMPLE DATA</span>
+                  <span className="admin-sample-tag">LIVE DATA</span>
                 </div>
                 <p>Manage and keep track of your campus events.</p>
               </div>
@@ -272,7 +388,7 @@ function Admin() {
 
             <div className="admin-table-toolbar">
               <div className="admin-event-tabs" role="group" aria-label="Filter events">
-                {["All events", "Upcoming", "Draft"].map((status) => (
+                {["All events", "Upcoming", "Draft", "Unpublished"].map((status) => (
                   <button
                     className={`admin-tab${filter === status ? " is-selected" : ""}`}
                     key={status}
@@ -304,12 +420,13 @@ function Admin() {
                     <th>EVENT</th>
                     <th>DATE &amp; TIME</th>
                     <th>REGISTRATIONS</th>
+                    <th>INTERESTED</th>
                     <th>STATUS</th>
                     <th><span className="sr-only">Actions</span></th>
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredEvents.map((event) => (
+                  {!loading && !loadError && filteredEvents.map((event) => (
                     <tr key={event.id}>
                       <td>
                         <div className="admin-event-name-cell">
@@ -325,20 +442,52 @@ function Admin() {
                         <small className="admin-time">{formatTime(event.time)}</small>
                       </td>
                       <td>
-                        <span className="admin-registration-count">{event.registrations}</span>
-                        <small className="admin-registration-caption">attendees</small>
+                        <span className="admin-registration-count">
+                          {event.canManageActivity
+                            ? Object.keys(activity[event.id]?.registrations || {}).length
+                            : "—"}
+                        </span>
+                        <small className="admin-registration-caption">students</small>
+                      </td>
+                      <td>
+                        <span className="admin-registration-count">
+                          {event.canManageActivity
+                            ? Object.keys(activity[event.id]?.interested || {}).length
+                            : "—"}
+                        </span>
+                        <small className="admin-registration-caption">students</small>
                       </td>
                       <td><span className={`admin-status status-${event.status.toLowerCase()}`}><i />{event.status}</span></td>
                       <td>
-                        <button className="admin-row-menu" type="button" aria-label={`More options for ${event.title}`}>
-                          <Icon name="more" />
+                        <button
+                          className="admin-view-link"
+                          onClick={() => setSelectedEvent(event)}
+                          type="button"
+                          disabled={!event.canManageActivity}
+                          title={event.canManageActivity
+                            ? "View registered and interested students"
+                            : "This event is not linked to your college account"}
+                        >
+                          View students
                         </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-              {filteredEvents.length === 0 && (
+              {loading && (
+                <div className="admin-empty-state" role="status">
+                  <strong>Loading events...</strong>
+                  <p>Fetching the latest events from Firebase.</p>
+                </div>
+              )}
+              {loadError && (
+                <div className="admin-empty-state" role="alert">
+                  <strong>Unable to load events</strong>
+                  <p>{loadError}</p>
+                </div>
+              )}
+              {!loading && !loadError && filteredEvents.length === 0 && (
                 <div className="admin-empty-state">
                   <span><Icon name="search" size={22} /></span>
                   <strong>No events found</strong>
@@ -349,13 +498,13 @@ function Admin() {
             </div>
             <div className="admin-table-footer">
               <span>Showing <strong>{filteredEvents.length}</strong> of <strong>{events.length}</strong> events</span>
-              <span>Updates are saved for this preview only</span>
+              <span>Student activity updates live</span>
             </div>
           </section>
 
           <footer className="admin-footer">
             <span>Made for campus communities</span>
-            <span>NammaEvents · Admin preview</span>
+            <span>NammaEvents · Event admin</span>
           </footer>
         </div>
       </section>
@@ -369,7 +518,7 @@ function Admin() {
               <div>
                 <p className="admin-eyebrow">NEW LISTING</p>
                 <h2 id="admin-modal-title">Create an event</h2>
-                <p>Add the essentials to get your event on the calendar.</p>
+                <p>Publish an event to your college&apos;s public directory.</p>
               </div>
               <button className="admin-icon-button" type="button" onClick={() => setShowForm(false)} aria-label="Close">
                 <Icon name="close" />
@@ -402,11 +551,90 @@ function Admin() {
                   <input maxLength={80} onChange={(event) => setForm({ ...form, venue: event.target.value })} placeholder="Building or location" required value={form.venue} />
                 </label>
               </div>
+              <label>
+                Description
+                <input maxLength={500} onChange={(event) => setForm({ ...form, description: event.target.value })} placeholder="Tell students what to expect" value={form.description} />
+              </label>
+              {createError && <p className="admin-form-error" role="alert">{createError}</p>}
               <div className="admin-modal-actions">
                 <button className="admin-cancel-button" onClick={() => setShowForm(false)} type="button">Cancel</button>
-                <button className="admin-create-button" type="submit"><Icon name="plus" size={18} /> Add event</button>
+                <button className="admin-create-button" disabled={savingEvent} type="submit">
+                  <Icon name="plus" size={18} /> {savingEvent ? "Publishing..." : "Publish event"}
+                </button>
               </div>
             </form>
+          </section>
+        </div>
+      )}
+      {selectedEvent && (
+        <div
+          className="admin-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) setSelectedEvent(null);
+          }}
+        >
+          <section
+            className="admin-modal admin-activity-modal"
+            aria-labelledby="admin-activity-title"
+            aria-modal="true"
+            role="dialog"
+          >
+            <div className="admin-modal-heading">
+              <div>
+                <p className="admin-eyebrow">STUDENT ACTIVITY</p>
+                <h2 id="admin-activity-title">{selectedEvent.title}</h2>
+                <p>
+                  {formatDate(selectedEvent.date)} · {selectedEvent.venue}
+                </p>
+              </div>
+              <button
+                className="admin-icon-button"
+                onClick={() => setSelectedEvent(null)}
+                type="button"
+                aria-label="Close student activity"
+              >
+                <Icon name="close" />
+              </button>
+            </div>
+            <div className="admin-activity-grid">
+              {[
+                ["Registered students", selectedEvent.canManageActivity
+                  ? activity[selectedEvent.id]?.registrations
+                  : null],
+                ["Interested students", selectedEvent.canManageActivity
+                  ? activity[selectedEvent.id]?.interested
+                  : null],
+              ].map(([title, records]) => {
+                const students = Object.entries(records || {});
+
+                return (
+                  <section className="admin-activity-list" key={title}>
+                    <h3>{title} <span>{students.length}</span></h3>
+                    {!selectedEvent.canManageActivity ? (
+                      <p className="admin-activity-empty">
+                        This older event is not linked to your account. Student activity is unavailable.
+                      </p>
+                    ) : students.length === 0 ? (
+                      <p className="admin-activity-empty">No students yet.</p>
+                    ) : (
+                      <ul>
+                        {students.map(([uid, student]) => (
+                          <li key={uid}>
+                            <span className="admin-student-avatar">
+                              {(student.name || "S").charAt(0).toUpperCase()}
+                            </span>
+                            <span>
+                              <strong>{student.name || "Student"}</strong>
+                              <small>{student.email || "Email unavailable"}</small>
+                            </span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                );
+              })}
+            </div>
           </section>
         </div>
       )}

@@ -307,6 +307,12 @@
   background: #294a75;
 }
 
+.admin-create-button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+  transform: none;
+}
+
 .admin-notice {
   margin: -10px 0 17px;
   padding: 10px 13px;
@@ -456,6 +462,11 @@
 
 .admin-view-link:hover {
   color: #1f3a5f;
+}
+
+.admin-view-link:disabled {
+  color: #a0a8b4;
+  cursor: not-allowed;
 }
 
 .admin-table-toolbar {
@@ -702,6 +713,15 @@
   background: #b89a60;
 }
 
+.status-unpublished {
+  background: #f7eeee;
+  color: #a34b53;
+}
+
+.status-unpublished i {
+  background: #a34b53;
+}
+
 .admin-row-menu {
   width: 27px;
   height: 27px;
@@ -876,6 +896,100 @@
   border-top: 1px solid #edf0f4;
 }
 
+.admin-form-error {
+  color: #a3283d;
+  font-size: 11px;
+}
+
+.admin-activity-modal {
+  width: min(100%, 760px);
+}
+
+.admin-activity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.admin-activity-list {
+  min-width: 0;
+  padding: 15px;
+  border: 1px solid var(--admin-border);
+  border-radius: 8px;
+  background: #fbfcfd;
+}
+
+.admin-activity-list h3 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 11px;
+  color: #344158;
+  font-size: 12px;
+}
+
+.admin-activity-list h3 span {
+  color: #718096;
+  font-size: 10px;
+}
+
+.admin-activity-list ul {
+  display: grid;
+  max-height: 280px;
+  gap: 9px;
+  overflow-y: auto;
+}
+
+.admin-activity-list li {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 9px;
+  padding-top: 9px;
+  border-top: 1px solid #edf0f4;
+}
+
+.admin-student-avatar {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 50%;
+  background: #edf3fc;
+  color: #3f6da8;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.admin-activity-list li > span:last-child {
+  display: grid;
+  min-width: 0;
+  gap: 3px;
+}
+
+.admin-activity-list li strong,
+.admin-activity-list li small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.admin-activity-list li strong {
+  color: #344158;
+  font-size: 10px;
+}
+
+.admin-activity-list li small,
+.admin-activity-empty {
+  color: #8791a0;
+  font-size: 9px;
+}
+
+.admin-activity-empty {
+  padding: 12px 0 3px;
+}
+
 .admin-cancel-button {
   min-height: 39px;
   padding: 0 13px;
@@ -1015,6 +1129,10 @@
 }
 
 @media (max-width: 480px) {
+  .admin-activity-grid {
+    grid-template-columns: 1fr;
+  }
+
   .admin-stats {
     gap: 9px;
   }

@@ -1,0 +1,97 @@
+.developer-access-label {
+  padding: 6px 9px;
+  border: 1px solid #e5d9bd;
+  border-radius: 5px;
+  background: #fbf7ee;
+  color: #8d7040;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.admin-notice.is-error {
+  border-color: #f0d1d4;
+  background: #fff5f5;
+  color: #a3283d;
+}
+
+.developer-table {
+  min-width: 760px;
+}
+
+.developer-table td > strong {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  color: #2c394f;
+  font-size: 11px;
+  text-overflow: ellipsis;
+}
+
+.developer-table td > small {
+  display: block;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.developer-status {
+  display: inline-flex;
+  padding: 5px 8px;
+  border-radius: 20px;
+  background: #eff8f3;
+  color: #468664;
+  font-size: 9px;
+  font-weight: 650;
+}
+
+.developer-status.is-suspended {
+  background: #f7eeee;
+  color: #a34b53;
+}
+
+.developer-action {
+  min-height: 28px;
+  padding: 0 8px;
+  border: 1px solid #e1e6ed;
+  border-radius: 5px;
+  background: white;
+  color: #425b78;
+  font: inherit;
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.developer-action:hover {
+  background: #f3f6fa;
+}
+
+.developer-action.is-danger {
+  border-color: #efd8da;
+  color: #a3283d;
+}
+
+.developer-action.is-danger:hover {
+  background: #fff5f5;
+}
+
+.developer-event-actions {
+  display: flex;
+  gap: 5px;
+}
+
+.admin-profile .admin-icon-button {
+  width: auto;
+  padding: 6px;
+  font-size: 9px;
+}
+
+@media (max-width: 700px) {
+  .developer-table {
+    min-width: 760px;
+  }
+
+  .developer-event-actions {
+    flex-wrap: wrap;
+  }
+}

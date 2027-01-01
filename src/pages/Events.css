@@ -528,6 +528,29 @@
   color: var(--events-blue);
   font-size: 10px;
   font-weight: 800;
+  cursor: pointer;
+}
+
+.events-card-footer button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.events-card-actions {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.events-card-footer .events-register-button {
+  padding: 8px 10px;
+  border-radius: 4px;
+  background: var(--events-blue);
+  color: #fff;
+}
+
+.events-card-footer .events-interest-button {
+  padding: 7px 0;
 }
 
 .events-empty {
