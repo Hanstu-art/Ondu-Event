@@ -1,14 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-
 import { ref, onValue } from "firebase/database";
 
 import { realtimeDB } from "../services/firebase";
-
 import logo from "../assets/N E LOGO.png";
 
 import "./Events.css";
-
 
 // Category colours
 const accents = [
@@ -20,10 +17,8 @@ const accents = [
   "rose"
 ];
 
-
 // Format event date
 function formatEventDate(dateString) {
-
   if (!dateString) {
     return {
       date: "--",
@@ -44,26 +39,22 @@ function formatEventDate(dateString) {
 
   return {
     date: String(date.getDate()).padStart(2, "0"),
-
     month: date.toLocaleString("en-IN", {
       month: "short"
     }).toUpperCase(),
-
     weekday: date.toLocaleString("en-IN", {
       weekday: "long"
     })
   };
 }
 
-
 // Format time
 function formatTime(time) {
-
   if (!time) {
     return "Time not announced";
   }
 
-  const parts = time.split(":");
+  const parts = String(time).split(":");
 
   if (parts.length < 2) {
     return time;
@@ -77,18 +68,14 @@ function formatTime(time) {
   }
 
   const period = hours >= 12 ? "PM" : "AM";
-
   const formattedHours = hours % 12 || 12;
 
   return `${formattedHours}:${minutes} ${period}`;
 }
 
-
 // Icons
 function Icon({ name, size = 18 }) {
-
   const paths = {
-
     search: (
       <>
         <circle cx="11" cy="11" r="7" />
@@ -128,11 +115,9 @@ function Icon({ name, size = 18 }) {
         <path d="M4 6h16M7 12h10M10 18h4" />
       </>
     )
-
   };
 
   return (
-
     <svg
       aria-hidden="true"
       width={size}
@@ -144,266 +129,218 @@ function Icon({ name, size = 18 }) {
       strokeLinecap="round"
       strokeLinejoin="round"
     >
-
       {paths[name]}
-
     </svg>
-
   );
-
 }
 
-
 function Events() {
-
   const [events, setEvents] = useState([]);
-
   const [loading, setLoading] = useState(true);
-
   const [error, setError] = useState("");
 
   const [category, setCategory] = useState("All events");
-
   const [query, setQuery] = useState("");
-
   const [notice, setNotice] = useState("");
-
 
   // Fetch Firebase data
   useEffect(() => {
-
-    const databaseRef = ref(realtimeDB);
-
-    const unsubscribe = onValue(
-
-      databaseRef,
-
-      (snapshot) => {
-
-        const data = snapshot.val();
-
-        if (!data || !data.events) {
-
-          setEvents([]);
-
-          setLoading(false);
-
-          return;
-
-        }
-
-
-        const firebaseEvents = data.events || {};
-
-        const firebaseProgrammes = data.programmes || {};
-
-        const firebaseRegistrations = data.registrations || {};
-
-
-        // Count registrations for each event
-        const registrationCounts = {};
-
-        Object.values(firebaseRegistrations).forEach((registration) => {
-
-          const eventId = registration.event_id;
-
-          if (eventId) {
-
-            registrationCounts[eventId] =
-              (registrationCounts[eventId] || 0) + 1;
-
-          }
-
-        });
-
-
-        // Find the first programme time for each event
-        const programmeTimes = {};
-
-        Object.values(firebaseProgrammes).forEach((programme) => {
-
-          const eventId = programme.event_id;
-
-          if (
-            eventId &&
-            programme.time &&
-            !programmeTimes[eventId]
-          ) {
-
-            programmeTimes[eventId] = programme.time;
-
-          }
-
-        });
-
-
-        // Convert Firebase objects into an array
-        const formattedEvents = Object.entries(firebaseEvents).map(
-          ([key, event], index) => {
-
-            const dateInfo = formatEventDate(event.date);
-
-            return {
-
-              id: key,
-
-              title: event.title || "Untitled event",
-
-              category: event.category || "Other",
-
-              description: event.description || "",
-
-              date: dateInfo.date,
-
-              month: dateInfo.month,
-
-              weekday: dateInfo.weekday,
-
-              time: formatTime(programmeTimes[key]),
-
-              venue: event.venue || "Venue not announced",
-
-              college: event.college || "College not specified",
-
-              registrations: registrationCounts[key] || 0,
-
-              fee: Number(event.fee) || 0,
-
-              seats: Number(event.seats) || 0,
-
-              mode: event.mode || "Not specified",
-
-              eligibility: event.eligibility || "Not specified",
-
-              lastDate: event.last_date || "",
-
-              poster: event.poster_file || "",
-
-              accent: accents[index % accents.length]
-
-            };
-
-          }
-
-        );
-
-
-        // Sort events by date
-        formattedEvents.sort((a, b) => {
-
-          const dateA = new Date(
-            firebaseEvents[a.id].date
-          );
-
-          const dateB = new Date(
-            firebaseEvents[b.id].date
-          );
-
-          return dateA - dateB;
-
-        });
-
-
-        setEvents(formattedEvents);
-
-        setLoading(false);
-
-        setError("");
-
-      },
-
-      (firebaseError) => {
-
-        console.error("Firebase error:", firebaseError);
-
-        setError(
-          "Unable to load events. Please check your Firebase connection and database permissions."
-        );
-
-        setLoading(false);
-
+    let eventsData = {};
+    let programmesData = {};
+
+    let eventsLoaded = false;
+    let programmesLoaded = false;
+    let hasError = false;
+
+    function updateEvents() {
+      if (!eventsLoaded || !programmesLoaded || hasError) {
+        return;
       }
 
+      const firebaseEvents = eventsData || {};
+      const firebaseProgrammes = programmesData || {};
+
+      // Find programme times
+      const programmeTimes = {};
+
+      Object.values(firebaseProgrammes).forEach((programme) => {
+        if (!programme) return;
+
+        const eventId = programme.event_id;
+
+        if (
+          eventId &&
+          programme.time &&
+          !programmeTimes[eventId]
+        ) {
+          programmeTimes[eventId] = programme.time;
+        }
+      });
+
+      // Convert Firebase data into event cards
+      const formattedEvents = Object.entries(firebaseEvents)
+        .filter(([key, event]) => {
+          return event && typeof event === "object";
+        })
+        .map(([key, event], index) => {
+          const dateInfo = formatEventDate(event.date);
+
+          return {
+            id: key,
+
+            title: event.title || "Untitled event",
+
+            category: event.category || "Other",
+
+            description: event.description || "",
+
+            date: dateInfo.date,
+
+            month: dateInfo.month,
+
+            weekday: dateInfo.weekday,
+
+            time: formatTime(programmeTimes[key]),
+
+            venue: event.venue || "Venue not announced",
+
+            college: event.college || "College not specified",
+
+            // Registration data is private.
+            registrations: null,
+
+            fee: Number(event.fee) || 0,
+
+            seats: Number(event.seats) || 0,
+
+            mode: event.mode || "Not specified",
+
+            eligibility: event.eligibility || "Not specified",
+
+            lastDate: event.last_date || "",
+
+            poster: event.poster_file || "",
+
+            accent: accents[index % accents.length]
+          };
+        });
+
+      // Sort events by date
+      formattedEvents.sort((a, b) => {
+        const dateA = eventsData[a.id]?.date
+          ? new Date(`${eventsData[a.id].date}T00:00:00`).getTime()
+          : Infinity;
+
+        const dateB = eventsData[b.id]?.date
+          ? new Date(`${eventsData[b.id].date}T00:00:00`).getTime()
+          : Infinity;
+
+        return dateA - dateB;
+      });
+
+      setEvents(formattedEvents);
+      setLoading(false);
+      setError("");
+    }
+
+    // Handle Firebase errors
+    function handleFirebaseError(firebaseError) {
+      if (hasError) return;
+
+      hasError = true;
+
+      console.error("Firebase error:", firebaseError);
+
+      setError(
+        `Unable to load events: ${firebaseError.message}`
+      );
+
+      setLoading(false);
+    }
+
+    // Fetch only public events
+    const unsubscribeEvents = onValue(
+      ref(realtimeDB, "events"),
+
+      (snapshot) => {
+        eventsData = snapshot.val() || {};
+        eventsLoaded = true;
+
+        updateEvents();
+      },
+
+      handleFirebaseError
     );
 
+    // Fetch only public programmes
+    const unsubscribeProgrammes = onValue(
+      ref(realtimeDB, "programmes"),
 
-    return () => unsubscribe();
+      (snapshot) => {
+        programmesData = snapshot.val() || {};
+        programmesLoaded = true;
 
+        updateEvents();
+      },
+
+      handleFirebaseError
+    );
+
+    // Clean up Firebase listeners
+    return () => {
+      unsubscribeEvents();
+      unsubscribeProgrammes();
+    };
   }, []);
-
 
   // Get categories from Firebase
   const categories = useMemo(() => {
-
     const uniqueCategories = [
       ...new Set(events.map((event) => event.category))
     ];
 
     return ["All events", ...uniqueCategories];
-
   }, [events]);
-
 
   // Search and filter
   const filteredEvents = useMemo(() => {
-
     const normalized = query.trim().toLowerCase();
 
     return events.filter((event) => {
-
       const matchesCategory =
         category === "All events" ||
         event.category === category;
 
-
       const searchable = `
-
         ${event.title}
-
         ${event.category}
-
         ${event.venue}
-
         ${event.college}
-
         ${event.description}
-
       `.toLowerCase();
-
 
       return (
         matchesCategory &&
         (!normalized || searchable.includes(normalized))
       );
-
     });
-
   }, [events, category, query]);
-
 
   // Interest button
   function registerForEvent(eventName) {
-
     setNotice(
-      `You’re on the interest list for ${eventName}.`
+      `You're on the interest list for ${eventName}.`
     );
 
     window.setTimeout(() => {
-
       setNotice("");
-
     }, 3000);
-
   }
 
-
   return (
-
     <main className="events-page">
 
-
       {/* HEADER */}
-
       <header className="events-header">
 
         <Link
@@ -411,19 +348,14 @@ function Events() {
           to="/"
           aria-label="NammaEvents home"
         >
-
           <span className="events-brand-mark">
-
             <img src={logo} alt="" />
-
           </span>
 
           <span>
             Namma<span>Events</span>
           </span>
-
         </Link>
-
 
         <nav className="events-nav">
 
@@ -451,9 +383,7 @@ function Events() {
 
       </header>
 
-
       {/* HERO SECTION */}
-
       <section className="events-hero">
 
         <div className="events-hero-copy">
@@ -476,8 +406,10 @@ function Events() {
 
         </div>
 
-
-        <div className="events-hero-art" aria-hidden="true">
+        <div
+          className="events-hero-art"
+          aria-hidden="true"
+        >
 
           <span className="event-art-sun" />
 
@@ -485,28 +417,28 @@ function Events() {
 
           <span className="event-art-ring event-art-ring-two" />
 
-
           <div className="event-art-card event-art-card-one">
 
             <small>LIVE EVENTS</small>
 
-            <strong>{events.length} experiences</strong>
+            <strong>
+              {events.length} experiences
+            </strong>
 
-            <span>waiting to be discovered</span>
+            <span>
+              waiting to be discovered
+            </span>
 
           </div>
-
 
           <div className="event-art-card event-art-card-two">
 
             <i>✦</i>
 
             <span>
-
               <strong>Show up</strong>
 
               <small>Meet your community</small>
-
             </span>
 
           </div>
@@ -515,30 +447,20 @@ function Events() {
 
       </section>
 
-
       {/* NOTIFICATION */}
-
       {notice && (
-
         <p className="events-notice" role="status">
-
           {notice}
-
         </p>
-
       )}
 
-
       {/* EVENTS DIRECTORY */}
-
       <section
         className="events-directory"
         aria-label="Event directory"
       >
 
-
         {/* SEARCH */}
-
         <div className="events-toolbar">
 
           <label className="events-search">
@@ -558,16 +480,12 @@ function Events() {
 
           </label>
 
-
           <button
             className="events-filter-button"
             type="button"
             onClick={() => {
-
               setCategory("All events");
-
               setQuery("");
-
             }}
           >
 
@@ -579,16 +497,13 @@ function Events() {
 
         </div>
 
-
         {/* CATEGORY FILTERS */}
-
         <div
           className="events-category-row"
           aria-label="Filter by category"
         >
 
           {categories.map((item) => (
-
             <button
               type="button"
               key={item}
@@ -599,18 +514,13 @@ function Events() {
               }
               onClick={() => setCategory(item)}
             >
-
               {item}
-
             </button>
-
           ))}
 
         </div>
 
-
         {/* RESULTS HEADING */}
-
         <div className="events-results-heading">
 
           <div>
@@ -620,35 +530,24 @@ function Events() {
             </p>
 
             <h2>
-
               {category === "All events"
                 ? "Explore all events"
                 : category}
-
             </h2>
 
           </div>
 
-
           <span>
-
-            {filteredEvents.length}
-
-            {" "}
-
+            {filteredEvents.length}{" "}
             {filteredEvents.length === 1
               ? "event"
               : "events"}
-
           </span>
 
         </div>
 
-
         {/* LOADING */}
-
         {loading && (
-
           <div className="events-empty">
 
             <h3>Loading events...</h3>
@@ -658,14 +557,10 @@ function Events() {
             </p>
 
           </div>
-
         )}
 
-
         {/* ERROR */}
-
         {!loading && error && (
-
           <div className="events-empty">
 
             <h3>Something went wrong</h3>
@@ -673,157 +568,116 @@ function Events() {
             <p>{error}</p>
 
           </div>
-
         )}
-
 
         {/* EVENT CARDS */}
+        {!loading &&
+          !error &&
+          filteredEvents.length > 0 && (
 
-        {!loading && !error && filteredEvents.length > 0 && (
+            <div className="events-grid">
 
-          <div className="events-grid">
+              {filteredEvents.map((event) => (
 
-            {filteredEvents.map((event) => (
-
-              <article
-                className="events-card"
-                key={event.id}
-              >
-
-
-                {/* EVENT ART */}
-
-                <div
-                  className={`events-card-art accent-${event.accent}`}
+                <article
+                  className="events-card"
+                  key={event.id}
                 >
 
-                  <span className="events-card-category">
+                  {/* EVENT ART */}
+                  <div
+                    className={`events-card-art accent-${event.accent}`}
+                  >
 
-                    {event.category}
+                    <span className="events-card-category">
+                      {event.category}
+                    </span>
 
-                  </span>
+                    <div className="events-card-date">
 
+                      <strong>{event.date}</strong>
 
-                  <div className="events-card-date">
+                      <span>{event.month}</span>
 
-                    <strong>{event.date}</strong>
+                    </div>
 
-                    <span>{event.month}</span>
+                    <span className="events-card-shape shape-one" />
+
+                    <span className="events-card-shape shape-two" />
 
                   </div>
 
+                  {/* EVENT DETAILS */}
+                  <div className="events-card-content">
 
-                  <span className="events-card-shape shape-one" />
+                    <p className="events-card-college">
+                      {event.college}
+                    </p>
 
-                  <span className="events-card-shape shape-two" />
+                    <h3>{event.title}</h3>
 
-                </div>
+                    <div className="events-card-meta">
 
+                      <span>
+                        <Icon name="calendar" size={15} />
+                        {event.weekday}
+                      </span>
 
-                {/* EVENT DETAILS */}
+                      <span>
+                        <Icon name="clock" size={15} />
+                        {event.time}
+                      </span>
 
-                <div className="events-card-content">
+                    </div>
 
+                    <p className="events-card-venue">
 
-                  <p className="events-card-college">
+                      <Icon name="pin" size={15} />
 
-                    {event.college}
+                      {event.venue}
 
-                  </p>
+                    </p>
 
+                    <div className="events-card-meta">
 
-                  <h3>{event.title}</h3>
+                      <span>
+                        {event.mode}
+                      </span>
 
+                      <span>
+                        {event.fee === 0
+                          ? "Free"
+                          : `₹${event.fee}`}
+                      </span>
 
-                  <div className="events-card-meta">
+                    </div>
 
-                    <span>
+                    {/* FOOTER */}
+                    <div className="events-card-footer">
 
-                      <Icon name="calendar" size={15} />
+                      <button
+                        type="button"
+                        onClick={() => registerForEvent(event.title)}
+                      >
 
-                      {event.weekday}
+                        I'm interested
 
-                    </span>
+                        <Icon name="arrow" size={16} />
 
+                      </button>
 
-                    <span>
-
-                      <Icon name="clock" size={15} />
-
-                      {event.time}
-
-                    </span>
-
-                  </div>
-
-
-                  <p className="events-card-venue">
-
-                    <Icon name="pin" size={15} />
-
-                    {event.venue}
-
-                  </p>
-
-
-                  <div className="events-card-meta">
-
-                    <span>
-
-                      {event.mode}
-
-                    </span>
-
-                    <span>
-
-                      {event.fee === 0
-                        ? "Free"
-                        : `₹${event.fee}`}
-
-                    </span>
+                    </div>
 
                   </div>
 
+                </article>
 
-                  {/* FOOTER */}
+              ))}
 
-                  <div className="events-card-footer">
-
-                    <span>
-
-                      <i>{event.registrations}</i>
-
-                      {" "}registered
-
-                    </span>
-
-
-                    <button
-                      type="button"
-                      onClick={() => registerForEvent(event.title)}
-                    >
-
-                      I'm interested
-
-                      <Icon name="arrow" size={16} />
-
-                    </button>
-
-                  </div>
-
-                </div>
-
-              </article>
-
-            ))}
-
-          </div>
-
-        )}
-
+            </div>
+          )}
 
         {/* NO EVENTS */}
-
         {!loading &&
           !error &&
           filteredEvents.length === 0 && (
@@ -831,9 +685,7 @@ function Events() {
             <div className="events-empty">
 
               <span>
-
                 <Icon name="search" size={24} />
-
               </span>
 
               <h3>No events found</h3>
@@ -845,35 +697,25 @@ function Events() {
               <button
                 type="button"
                 onClick={() => {
-
                   setCategory("All events");
-
                   setQuery("");
-
                 }}
               >
-
                 View all events
-
               </button>
 
             </div>
-
           )}
 
       </section>
 
-
       {/* FOOTER */}
-
       <footer className="events-footer">
 
         <Link className="events-brand" to="/">
 
           <span className="events-brand-mark">
-
             <img src={logo} alt="" />
-
           </span>
 
           <span>
@@ -882,11 +724,9 @@ function Events() {
 
         </Link>
 
-
         <p>
           Your campus. Your community. Your events.
         </p>
-
 
         <span>
           © {new Date().getFullYear()} NammaEvents
@@ -895,10 +735,7 @@ function Events() {
       </footer>
 
     </main>
-
   );
-
 }
-
 
 export default Events;
