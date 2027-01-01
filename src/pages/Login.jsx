@@ -10,7 +10,6 @@ import { useAuth } from "../context/AuthContext";
 
 import "./Login.css";
 
-
 function Login() {
 
   const {
@@ -20,7 +19,6 @@ function Login() {
   } = useAuth();
 
   const navigate = useNavigate();
-
   const location = useLocation();
 
   const accountType =
@@ -32,23 +30,17 @@ function Login() {
 
   const emailInput = useRef(null);
 
-
   const [email, setEmail] = useState("");
-
   const [password, setPassword] = useState("");
 
   const [showPassword, setShowPassword] = useState(false);
 
   const [error, setError] = useState("");
-
   const [notice, setNotice] = useState("");
 
   const [emailLoading, setEmailLoading] = useState(false);
-
   const [googleLoading, setGoogleLoading] = useState(false);
-
   const [resettingPassword, setResettingPassword] = useState(false);
-
 
   // ========================================
   // ERROR HANDLING
@@ -85,6 +77,15 @@ function Login() {
       case "auth/profile-not-found":
         return "Your account profile could not be found.";
 
+      case "auth/college-pending":
+        return "Your college registration is still awaiting administrator approval.";
+
+      case "auth/college-rejected":
+        return "Your college registration was rejected. Contact the platform administrator.";
+
+      case "auth/unauthorized":
+        return "You are not authorized to access this account.";
+
       case "auth/popup-closed-by-user":
         return "Google sign-in was cancelled.";
 
@@ -92,16 +93,13 @@ function Login() {
         return "Please allow popups for this website.";
 
       case "PERMISSION_DENIED":
-        return "Database permission denied. Check your Firebase Rules.";
+      case "permission-denied":
+        return "Database permission denied. Check your Firebase Database Rules.";
 
       default:
 
-        if (
-          err.message?.toLowerCase().includes("offline")
-        ) {
-
+        if (err.message?.toLowerCase().includes("offline")) {
           return "Cannot connect to Firebase. Check your internet connection.";
-
         }
 
         return err.message || "Something went wrong. Please try again.";
@@ -109,7 +107,6 @@ function Login() {
     }
 
   };
-
 
   // ========================================
   // EMAIL LOGIN
@@ -120,38 +117,38 @@ function Login() {
     event.preventDefault();
 
     setError("");
-
     setNotice("");
 
     setEmailLoading(true);
 
     try {
 
-      await login(
-
-        email.trim(),
-
-        password,
-
+      const expectedRole =
         accountType === "college"
           ? "college"
           : accountType === "developer"
             ? "developer"
-            : "student"
+            : "student";
 
+      await login(
+        email.trim(),
+        password,
+        expectedRole
       );
 
-      navigate(
+      if (accountType === "college") {
 
-        accountType === "college"
-          ? "/admin"
-          : accountType === "developer"
-            ? "/developer/admin"
-            : "/",
+        navigate("/admin", { replace: true });
 
-        { replace: true }
+      } else if (accountType === "developer") {
 
-      );
+        navigate("/developer/admin", { replace: true });
+
+      } else {
+
+        navigate("/", { replace: true });
+
+      }
 
     } catch (err) {
 
@@ -165,7 +162,6 @@ function Login() {
 
   };
 
-
   // ========================================
   // GOOGLE LOGIN
   // ========================================
@@ -173,7 +169,6 @@ function Login() {
   const handleGoogleLogin = async () => {
 
     setError("");
-
     setNotice("");
 
     setGoogleLoading(true);
@@ -196,7 +191,6 @@ function Login() {
 
   };
 
-
   // ========================================
   // FORGOT PASSWORD
   // ========================================
@@ -204,13 +198,10 @@ function Login() {
   const handlePasswordReset = async () => {
 
     setError("");
-
     setNotice("");
 
     if (!emailInput.current?.reportValidity()) {
-
       return;
-
     }
 
     setResettingPassword(true);
@@ -235,9 +226,9 @@ function Login() {
 
   };
 
-
-  const isLoading = emailLoading || googleLoading;
-
+  const isLoading =
+    emailLoading ||
+    googleLoading;
 
   // ========================================
   // LOGIN UI
@@ -249,22 +240,19 @@ function Login() {
 
       <section className="login-card">
 
-        <Link
-          className="login-brand"
-          to="/"
-        >
+        <Link className="login-brand" to="/">
           NammaEvents
         </Link>
 
-
         <h1>
+
           {accountType === "college"
             ? "College sign in"
             : accountType === "developer"
               ? "Developer sign in"
               : "Sign in"}
-        </h1>
 
+        </h1>
 
         <p className="login-subtitle">
 
@@ -276,76 +264,75 @@ function Login() {
 
         </p>
 
-
         {/* ACCOUNT TYPE */}
 
         {accountType !== "developer" && (
-        <fieldset className="login-account-type">
 
-          <legend>Continue as</legend>
+          <fieldset className="login-account-type">
 
-          <div className="login-account-options">
+            <legend>Continue as</legend>
 
-            <button
+            <div className="login-account-options">
 
-              aria-pressed={accountType === "college"}
+              <button
 
-              className={`login-account-option ${
-                accountType === "college"
-                  ? "is-selected"
-                  : ""
-              }`}
+                aria-pressed={accountType === "college"}
 
-              onClick={() => navigate("/college/login")}
+                className={`login-account-option ${
+                  accountType === "college"
+                    ? "is-selected"
+                    : ""
+                }`}
 
-              type="button"
+                onClick={() => navigate("/college/login")}
 
-            >
+                type="button"
 
-              <svg aria-hidden="true" viewBox="0 0 24 24">
+              >
 
-                <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-5 8v-4h4v4" />
+                <svg aria-hidden="true" viewBox="0 0 24 24">
 
-              </svg>
+                  <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1m4 0h1m-6 4h1m4 0h1m-5 8v-4h4v4" />
 
-              <span>College</span>
+                </svg>
 
-            </button>
+                <span>College</span>
 
+              </button>
 
-            <button
+              <button
 
-              aria-pressed={accountType === "user"}
+                aria-pressed={accountType === "user"}
 
-              className={`login-account-option ${
-                accountType === "user"
-                  ? "is-selected"
-                  : ""
-              }`}
+                className={`login-account-option ${
+                  accountType === "user"
+                    ? "is-selected"
+                    : ""
+                }`}
 
-              onClick={() => navigate("/login")}
+                onClick={() => navigate("/login")}
 
-              type="button"
+                type="button"
 
-            >
+              >
 
-              <svg aria-hidden="true" viewBox="0 0 24 24">
+                <svg aria-hidden="true" viewBox="0 0 24 24">
 
-                <circle cx="12" cy="8" r="4" />
+                  <circle cx="12" cy="8" r="4" />
 
-                <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+                  <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
 
-              </svg>
+                </svg>
 
-              <span>User</span>
+                <span>User</span>
 
-            </button>
+              </button>
 
-          </div>
+            </div>
 
-        </fieldset>
+          </fieldset>
+
         )}
-
 
         {/* GOOGLE LOGIN */}
 
@@ -379,36 +366,26 @@ function Login() {
 
             </button>
 
-
             <div className="login-divider">
-
               <span>OR</span>
-
             </div>
 
           </>
 
         )}
 
-
         {/* EMAIL LOGIN */}
 
         <form
-
           className="login-form"
-
           onSubmit={handleLogin}
-
         >
 
           <div className="login-field">
 
             <label htmlFor="login-email">
-
               Email Address
-
             </label>
-
 
             <input
 
@@ -436,17 +413,13 @@ function Login() {
 
           </div>
 
-
           <div className="login-field">
 
             <div className="login-field-heading">
 
               <label htmlFor="login-password">
-
                 Password
-
               </label>
-
 
               <button
 
@@ -467,7 +440,6 @@ function Login() {
               </button>
 
             </div>
-
 
             <div className="login-password">
 
@@ -493,7 +465,6 @@ function Login() {
 
               />
 
-
               <button
 
                 className="login-text-button"
@@ -514,17 +485,13 @@ function Login() {
 
           </div>
 
-
           {/* ERROR */}
 
           {error && (
 
             <p
-
               className="login-message login-message--error"
-
               role="alert"
-
             >
 
               {error}
@@ -533,17 +500,13 @@ function Login() {
 
           )}
 
-
           {/* SUCCESS */}
 
           {notice && (
 
             <p
-
               className="login-message login-message--success"
-
               role="status"
-
             >
 
               {notice}
@@ -551,7 +514,6 @@ function Login() {
             </p>
 
           )}
-
 
           {/* SUBMIT */}
 
@@ -579,18 +541,22 @@ function Login() {
 
         </form>
 
-
         {/* REGISTER */}
 
         {accountType === "developer" ? (
+
           <p className="login-signup">
             Developer accounts are provisioned by the platform team.
           </p>
+
         ) : (
+
           <p className="login-signup">
+
             {accountType === "college"
               ? "Is your college new to NammaEvents?"
               : "Don't have an account?"}
+
             <Link
               to={
                 accountType === "college"
@@ -598,24 +564,19 @@ function Login() {
                   : "/register"
               }
             >
+
               {accountType === "college"
                 ? " Register your college"
                 : " Create one"}
+
             </Link>
+
           </p>
+
         )}
 
-
-        <Link
-
-          className="login-back-link"
-
-          to="/"
-
-        >
-
+        <Link className="login-back-link" to="/">
           Back to Home
-
         </Link>
 
       </section>
@@ -625,6 +586,5 @@ function Login() {
   );
 
 }
-
 
 export default Login;

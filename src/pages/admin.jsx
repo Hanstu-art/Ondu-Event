@@ -333,7 +333,7 @@ function Admin() {
           <section className="admin-heading">
             <div>
               <p className="admin-eyebrow">EVENT MANAGEMENT</p>
-              <h1>Welcome, {profile.name || "College admin"} <span aria-hidden="true">✦</span></h1>
+              <h1>Welcome, {profile.collegeName || "your college"} <span aria-hidden="true"></span></h1>
               <p className="admin-subtitle">
                 Manage events and student activity for {profile.collegeName || "your college"}.
               </p>

@@ -1,4 +1,8 @@
-import { Navigate, Routes, Route } from "react-router-dom";
+import {
+  Navigate,
+  Routes,
+  Route
+} from "react-router-dom";
 
 import { useAuth } from "./context/AuthContext";
 
@@ -16,12 +20,19 @@ import Events from "./pages/Events";
 // ========================================
 
 function LoadingScreen() {
+
   return (
+
     <main className="college-route-loading">
+
       <h2>NammaEvents</h2>
+
       <p>Verifying your account...</p>
+
     </main>
+
   );
+
 }
 
 
@@ -31,25 +42,98 @@ function LoadingScreen() {
 
 function CollegeRoute({ children }) {
 
-  const { user, profile, loading } = useAuth();
+  const {
+    user,
+    profile,
+    loading
+  } = useAuth();
 
   if (loading) {
     return <LoadingScreen />;
   }
 
   if (!user) {
-    return <Navigate to="/college/login" replace />;
+
+    return (
+      <Navigate
+        to="/college/login"
+        replace
+      />
+    );
+
   }
 
-  if (!profile || profile.role !== "college") {
-    return <Navigate to="/" replace />;
+  if (!profile) {
+
+    return (
+      <Navigate
+        to="/college/login"
+        replace
+      />
+    );
+
+  }
+
+  if (profile.role !== "college") {
+
+    return (
+      <Navigate
+        to="/"
+        replace
+      />
+    );
+
   }
 
   if (profile.disabled === true) {
-    return <Navigate to="/" replace />;
+
+    return (
+      <main className="college-route-loading">
+
+        <h2>Account suspended</h2>
+
+        <p>
+          Your college account has been suspended.
+          Please contact the platform administrator.
+        </p>
+
+      </main>
+
+    );
+
+  }
+
+  if (profile.status !== "approved") {
+
+    return (
+
+      <main className="college-route-loading">
+
+        <h2>Approval pending</h2>
+
+        <p>
+          Your college registration has not yet
+          been approved by the NammaEvents administrator.
+        </p>
+
+        <p>
+          Please try again after approval.
+        </p>
+
+        <button
+          onClick={() => window.location.href = "/college/login"}
+        >
+          Back to login
+        </button>
+
+      </main>
+
+    );
+
   }
 
   return children;
+
 }
 
 
@@ -59,33 +143,86 @@ function CollegeRoute({ children }) {
 
 function DeveloperRoute({ children }) {
 
-  const { user, profile, loading } = useAuth();
+  const {
+    user,
+    profile,
+    loading
+  } = useAuth();
 
   if (loading) {
     return <LoadingScreen />;
   }
 
-  // Not logged in
   if (!user) {
+
     return (
       <Navigate
         to="/developer/login"
         replace
       />
     );
+
   }
 
-  // Profile unavailable
   if (!profile) {
-    return <Navigate to="/" replace />;
+
+    return (
+
+      <main className="college-route-loading">
+
+        <h2>Profile unavailable</h2>
+
+        <p>
+          Your developer profile could not be found.
+          Check that your Firebase Authentication UID
+          matches the userProfiles database key.
+        </p>
+
+      </main>
+
+    );
+
   }
 
-  // Only developer accounts allowed
   if (profile.role !== "developer") {
-    return <Navigate to="/" replace />;
+
+    return (
+
+      <main className="college-route-loading">
+
+        <h2>Access denied</h2>
+
+        <p>
+          This account is not authorized to access
+          developer administration.
+        </p>
+
+      </main>
+
+    );
+
+  }
+
+  if (profile.disabled === true) {
+
+    return (
+
+      <main className="college-route-loading">
+
+        <h2>Account suspended</h2>
+
+        <p>
+          Developer access has been disabled.
+        </p>
+
+      </main>
+
+    );
+
   }
 
   return children;
+
 }
 
 
@@ -155,47 +292,76 @@ function App() {
       />
 
 
-      {/* COLLEGE ADMIN */}
+      {/* COLLEGE DASHBOARD */}
 
       <Route
+
         path="/admin"
+
         element={
+
           <CollegeRoute>
+
             <Admin />
+
           </CollegeRoute>
+
         }
+
       />
 
 
-      {/* DEVELOPER ADMIN */}
+      {/* DEVELOPER DASHBOARD */}
 
       <Route
+
         path="/developer/admin"
+
         element={
+
           <DeveloperRoute>
+
             <DeveloperAdmin />
+
           </DeveloperRoute>
+
         }
+
       />
 
 
-      {/* OLD DEVELOPER ADMIN URL */}
+      {/* OLD DEVELOPER DASHBOARD URL */}
 
       <Route
+
         path="/DeveloperAdmin"
+
         element={
+
           <DeveloperRoute>
+
             <DeveloperAdmin />
+
           </DeveloperRoute>
+
         }
+
       />
 
 
       {/* INVALID URL */}
 
       <Route
+
         path="*"
-        element={<Navigate to="/" replace />}
+
+        element={
+          <Navigate
+            to="/"
+            replace
+          />
+        }
+
       />
 
     </Routes>
@@ -203,6 +369,5 @@ function App() {
   );
 
 }
-
 
 export default App;
