@@ -6,6 +6,7 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import CollegeRegister from "./pages/CollegeRegister";
 import Admin from "./pages/admin";
+import Events from "./pages/Events";
 
 function CollegeRoute({ children }) {
   const { user, profile, loading } = useAuth();
@@ -29,6 +30,7 @@ function App() {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/events" element={<Events />} />
       <Route path="/login" element={<Login />} />
       <Route path="/college/login" element={<Login />} />
       <Route path="/register" element={<Register />} />

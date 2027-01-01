@@ -14,6 +14,7 @@ function Home() {
           <span>Namma<span>Events</span></span>
         </Link>
         <nav className="site-nav" aria-label="Main navigation">
+          <Link to="/events">Explore events</Link>
           <a href="#about">Our community</a>
           <a href="#colleges">For colleges</a>
           <Link className="site-nav-login" to="/login">Sign in</Link>
