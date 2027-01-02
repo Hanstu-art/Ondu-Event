@@ -5,14 +5,14 @@
     "events": {
       ".read": true,
       "$eventId": {
-        ".write": "auth != null && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || (root.child('userProfiles').child(auth.uid).child('role').val() === 'college' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.child('ownerId').val() === auth.uid && newData.child('ownerId').val() === auth.uid))))",
+        ".write": "auth != null && ((root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true) || (root.child('userProfiles').child(auth.uid).child('role').val() === 'college' && root.child('userProfiles').child(auth.uid).child('status').val() === 'approved' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true && ((!data.exists() && newData.child('ownerId').val() === auth.uid) || (data.child('ownerId').val() === auth.uid && (!newData.exists() || newData.child('ownerId').val() === auth.uid)))))",
         ".validate": "!newData.child('ownerId').exists() || newData.child('ownerId').isString()"
       }
     },
     "programmes": {
       ".read": true,
       "$programmeId": {
-        ".write": "auth != null && root.child('userProfiles').child(auth.uid).child('role').val() === 'developer'"
+        ".write": "auth != null && ((root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true) || (!newData.exists() && root.child('userProfiles').child(auth.uid).child('role').val() === 'college' && root.child('userProfiles').child(auth.uid).child('status').val() === 'approved' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true && data.child('event_id').isString() && root.child('events').child(data.child('event_id').val()).child('ownerId').val() === auth.uid))"
       }
     },
     "userProfiles": {
@@ -27,7 +27,7 @@
     "eventRegistrations": {
       "$eventId": {
         ".read": "auth != null && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || (root.child('events').child($eventId).child('ownerId').val() === auth.uid && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true))",
-        ".write": "auth != null && root.child('userProfiles').child(auth.uid).child('role').val() === 'developer'",
+        ".write": "auth != null && ((root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true) || (!newData.exists() && root.child('userProfiles').child(auth.uid).child('role').val() === 'college' && root.child('userProfiles').child(auth.uid).child('status').val() === 'approved' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true && root.child('events').child($eventId).child('ownerId').val() === auth.uid))",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && root.child('userProfiles').child(auth.uid).child('role').val() === 'student' && root.child('events').child($eventId).child('ownerId').exists() && root.child('events').child($eventId).child('published').val() !== false",
@@ -38,7 +38,7 @@
     "eventInterests": {
       "$eventId": {
         ".read": "auth != null && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || (root.child('events').child($eventId).child('ownerId').val() === auth.uid && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true))",
-        ".write": "auth != null && root.child('userProfiles').child(auth.uid).child('role').val() === 'developer'",
+        ".write": "auth != null && ((root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true) || (!newData.exists() && root.child('userProfiles').child(auth.uid).child('role').val() === 'college' && root.child('userProfiles').child(auth.uid).child('status').val() === 'approved' && root.child('userProfiles').child(auth.uid).child('disabled').val() !== true && root.child('events').child($eventId).child('ownerId').val() === auth.uid))",
         "$uid": {
           ".read": "auth != null && auth.uid === $uid",
           ".write": "auth != null && auth.uid === $uid && root.child('userProfiles').child(auth.uid).child('role').val() === 'student' && root.child('events').child($eventId).child('ownerId').exists() && root.child('events').child($eventId).child('published').val() !== false",

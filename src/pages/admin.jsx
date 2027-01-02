@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { onValue, push, ref, set } from "firebase/database";
+import { get, onValue, push, ref, set, update } from "firebase/database";
 import { useAuth } from "../context/AuthContext";
 import { realtimeDB } from "../services/firebase";
 import "./admin.css";
@@ -74,11 +74,13 @@ function Admin() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [activityError, setActivityError] = useState("");
+  const [actionError, setActionError] = useState("");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All events");
   const [showForm, setShowForm] = useState(false);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [savingEvent, setSavingEvent] = useState(false);
+  const [deletingEventId, setDeletingEventId] = useState("");
   const [createError, setCreateError] = useState("");
   const [notice, setNotice] = useState("");
   const [form, setForm] = useState({
@@ -274,6 +276,44 @@ function Admin() {
     }
   }
 
+  async function handleDeleteEvent(event) {
+    const confirmed = window.confirm(
+      `Delete "${event.title}" and all its student activity?`
+    );
+
+    if (!confirmed) return;
+
+    setActionError("");
+    setNotice("");
+    setDeletingEventId(event.id);
+
+    try {
+      const programmesSnapshot = await get(
+        ref(realtimeDB, "programmes")
+      );
+      const updates = {
+        [`events/${event.id}`]: null,
+        [`eventRegistrations/${event.id}`]: null,
+        [`eventInterests/${event.id}`]: null,
+      };
+
+      Object.entries(programmesSnapshot.val() || {}).forEach(([id, programme]) => {
+        if (programme?.event_id === event.id) {
+          updates[`programmes/${id}`] = null;
+        }
+      });
+
+      await update(ref(realtimeDB), updates);
+      setSelectedEvent(null);
+      setNotice(`${event.title} was deleted successfully.`);
+    } catch (error) {
+      console.error("Event deletion error:", error);
+      setActionError(`Unable to delete event: ${error.message}`);
+    } finally {
+      setDeletingEventId("");
+    }
+  }
+
   return (
     <main className="admin-shell">
       <aside className="admin-sidebar">
@@ -366,9 +406,12 @@ function Admin() {
             </article>
           </section>
 
-          {(notice || activityError) && (
-            <p className="admin-notice" role={activityError ? "alert" : "status"}>
-              {activityError || notice}
+          {(notice || activityError || actionError) && (
+            <p
+              className={`admin-notice${actionError ? " is-error" : ""}`}
+              role={activityError || actionError ? "alert" : "status"}
+            >
+              {actionError || activityError || notice}
             </p>
           )}
 
@@ -459,17 +502,29 @@ function Admin() {
                       </td>
                       <td><span className={`admin-status status-${event.status.toLowerCase()}`}><i />{event.status}</span></td>
                       <td>
-                        <button
-                          className="admin-view-link"
-                          onClick={() => setSelectedEvent(event)}
-                          type="button"
-                          disabled={!event.canManageActivity}
-                          title={event.canManageActivity
-                            ? "View registered and interested students"
-                            : "This event is not linked to your college account"}
-                        >
-                          View students
-                        </button>
+                        <div className="admin-event-row-actions">
+                          <button
+                            className="admin-view-link"
+                            onClick={() => setSelectedEvent(event)}
+                            type="button"
+                            disabled={!event.canManageActivity}
+                            title={event.canManageActivity
+                              ? "View registered and interested students"
+                              : "This event is not linked to your college account"}
+                          >
+                            View students
+                          </button>
+                          {event.canManageActivity && (
+                            <button
+                              className="admin-delete-event-button"
+                              onClick={() => handleDeleteEvent(event)}
+                              type="button"
+                              disabled={deletingEventId === event.id}
+                            >
+                              {deletingEventId === event.id ? "Deleting..." : "Delete"}
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

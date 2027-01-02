@@ -8,6 +8,8 @@ import {
   orderByChild,
   query,
   ref,
+  push,
+  set,
   update,
 } from "firebase/database";
 
@@ -78,6 +80,18 @@ function DeveloperAdmin() {
   const [search, setSearch] = useState("");
 
   const [selectedEvent, setSelectedEvent] = useState(null);
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [savingEvent, setSavingEvent] = useState(false);
+  const [createError, setCreateError] = useState("");
+  const [eventForm, setEventForm] = useState({
+    title: "",
+    collegeId: "",
+    category: "Workshop",
+    date: "",
+    time: "",
+    venue: "",
+    description: "",
+  });
 
   const loading = collegesLoading || eventsLoading;
 
@@ -456,6 +470,61 @@ function DeveloperAdmin() {
 
 
   // ==========================================
+  // CREATE EVENT
+  // ==========================================
+
+  async function createEvent(event) {
+    event.preventDefault();
+    setCreateError("");
+    setSavingEvent(true);
+
+    const college = colleges.find(
+      (item) => item.id === eventForm.collegeId
+    );
+
+    if (!college || getCollegeStatus(college) !== "approved") {
+      setCreateError("Choose an approved college for this event.");
+      setSavingEvent(false);
+      return;
+    }
+
+    try {
+      const eventRef = push(ref(realtimeDB, "events"));
+      await set(eventRef, {
+        title: eventForm.title.trim(),
+        category: eventForm.category,
+        date: eventForm.date,
+        time: eventForm.time,
+        venue: eventForm.venue.trim(),
+        description: eventForm.description.trim(),
+        college: college.collegeName,
+        ownerId: college.id,
+        status: "Upcoming",
+        published: true,
+        createdAt: Date.now(),
+      });
+
+      setEventForm({
+        title: "",
+        collegeId: "",
+        category: "Workshop",
+        date: "",
+        time: "",
+        venue: "",
+        description: "",
+      });
+      setShowEventForm(false);
+      setNotice("Event created and published.");
+    } catch (firebaseError) {
+      console.error(firebaseError);
+      setCreateError(`Unable to create event: ${firebaseError.message}`);
+    } finally {
+      setSavingEvent(false);
+    }
+  }
+
+
+  // ==========================================
   // STUDENT LIST
   // ==========================================
 
@@ -620,6 +689,21 @@ function DeveloperAdmin() {
                 Manage college registrations and platform events.
               </p>
             </div>
+
+            <button
+              className="admin-create-button"
+              onClick={() => {
+                setCreateError("");
+                setShowEventForm(true);
+              }}
+              type="button"
+              disabled={!colleges.some((college) => getCollegeStatus(college) === "approved")}
+              title={!colleges.some((college) => getCollegeStatus(college) === "approved")
+                ? "Approve a college before creating an event"
+                : "Create an event for an approved college"}
+            >
+              Create event
+            </button>
 
           </section>
 
@@ -1127,6 +1211,159 @@ function DeveloperAdmin() {
 
       </section>
 
+      {showEventForm && (
+        <div
+          className="admin-modal-backdrop"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget) {
+              setShowEventForm(false);
+            }
+          }}
+        >
+          <section
+            className="admin-modal"
+            aria-labelledby="developer-event-modal-title"
+            aria-modal="true"
+            role="dialog"
+          >
+            <div className="admin-modal-heading">
+              <div>
+                <p className="admin-eyebrow">PLATFORM LISTING</p>
+                <h2 id="developer-event-modal-title">Create an event</h2>
+                <p>Publish an event for an approved college.</p>
+              </div>
+              <button
+                className="admin-icon-button"
+                type="button"
+                onClick={() => setShowEventForm(false)}
+                aria-label="Close"
+              >
+                Close
+              </button>
+            </div>
+            <form className="admin-event-form" onSubmit={createEvent}>
+              <label>
+                Event name
+                <input
+                  autoFocus
+                  maxLength={80}
+                  onChange={(event) => setEventForm((current) => ({
+                    ...current,
+                    title: event.target.value,
+                  }))}
+                  placeholder="e.g. Campus arts showcase"
+                  required
+                  value={eventForm.title}
+                />
+              </label>
+              <label>
+                College
+                <select
+                  onChange={(event) => setEventForm((current) => ({
+                    ...current,
+                    collegeId: event.target.value,
+                  }))}
+                  required
+                  value={eventForm.collegeId}
+                >
+                  <option value="">Select an approved college</option>
+                  {colleges
+                    .filter((college) => getCollegeStatus(college) === "approved")
+                    .map((college) => (
+                      <option key={college.id} value={college.id}>
+                        {college.collegeName || college.name || college.id}
+                      </option>
+                    ))}
+                </select>
+              </label>
+              <div className="admin-form-row">
+                <label>
+                  Category
+                  <select
+                    onChange={(event) => setEventForm((current) => ({
+                      ...current,
+                      category: event.target.value,
+                    }))}
+                    value={eventForm.category}
+                  >
+                    {["Workshop", "Networking", "Festival", "Conference"].map((category) => (
+                      <option key={category} value={category}>{category}</option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Date
+                  <input
+                    onChange={(event) => setEventForm((current) => ({
+                      ...current,
+                      date: event.target.value,
+                    }))}
+                    required
+                    type="date"
+                    value={eventForm.date}
+                  />
+                </label>
+              </div>
+              <div className="admin-form-row">
+                <label>
+                  Start time
+                  <input
+                    onChange={(event) => setEventForm((current) => ({
+                      ...current,
+                      time: event.target.value,
+                    }))}
+                    required
+                    type="time"
+                    value={eventForm.time}
+                  />
+                </label>
+                <label>
+                  Venue
+                  <input
+                    maxLength={80}
+                    onChange={(event) => setEventForm((current) => ({
+                      ...current,
+                      venue: event.target.value,
+                    }))}
+                    placeholder="Building or location"
+                    required
+                    value={eventForm.venue}
+                  />
+                </label>
+              </div>
+              <label>
+                Description
+                <input
+                  maxLength={500}
+                  onChange={(event) => setEventForm((current) => ({
+                    ...current,
+                    description: event.target.value,
+                  }))}
+                  placeholder="Tell students what to expect"
+                  value={eventForm.description}
+                />
+              </label>
+              {createError && <p className="admin-form-error" role="alert">{createError}</p>}
+              <div className="admin-modal-actions">
+                <button
+                  className="admin-cancel-button"
+                  onClick={() => setShowEventForm(false)}
+                  type="button"
+                >
+                  Cancel
+                </button>
+                <button
+                  className="admin-create-button"
+                  disabled={savingEvent}
+                  type="submit"
+                >
+                  {savingEvent ? "Publishing..." : "Publish event"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
 
       {/* STUDENT ACTIVITY MODAL */}
 
