@@ -21,7 +21,7 @@
       "$uid": {
         ".read": "auth != null && (auth.uid === $uid || (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && data.child('role').val() === 'college'))",
         ".write": "auth != null && ((auth.uid === $uid && ((!data.exists() && (newData.child('role').val() === 'student' || newData.child('role').val() === 'college')) || (data.exists() && newData.child('role').val() === data.child('role').val()))) || (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' && data.child('role').val() === 'college' && newData.child('role').val() === 'college'))",
-        ".validate": "(!data.exists() || newData.child('role').val() === data.child('role').val()) && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || newData.child('disabled').val() === data.child('disabled').val())"
+        ".validate": "(!newData.child('uid').exists() || newData.child('uid').val() === $uid) && (!data.exists() || newData.child('role').val() === data.child('role').val()) && (root.child('userProfiles').child(auth.uid).child('role').val() === 'developer' || newData.child('disabled').val() === data.child('disabled').val())"
       }
     },
     "eventRegistrations": {

@@ -20,6 +20,7 @@ import {
   get,
   onValue,
   set,
+  update,
   serverTimestamp,
 } from "firebase/database";
 
@@ -44,9 +45,22 @@ async function getUserProfile(uid) {
 
   const snapshot = await get(userRef);
 
-  return snapshot.exists()
-    ? snapshot.val()
-    : null;
+  if (!snapshot.exists()) {
+    return null;
+  }
+
+  const profile = snapshot.val();
+
+  if (!profile || typeof profile !== "object" || Array.isArray(profile)) {
+    return profile;
+  }
+
+  if (profile.uid !== uid) {
+    await update(userRef, { uid });
+    return { ...profile, uid };
+  }
+
+  return profile;
 }
 
 
@@ -62,6 +76,7 @@ async function saveUserProfile(uid, userData) {
 
   await set(userRef, {
     ...userData,
+    uid,
     updatedAt: serverTimestamp(),
   });
 }
@@ -245,6 +260,7 @@ export function AuthProvider({ children }) {
 
     const userData = {
       ...profileData,
+      uid: result.user.uid,
       email,
       createdAt: Date.now(),
     };
@@ -426,6 +442,8 @@ export function AuthProvider({ children }) {
           role: "student",
 
           interests: [],
+
+          uid: result.user.uid,
 
           createdAt: Date.now(),
         };
